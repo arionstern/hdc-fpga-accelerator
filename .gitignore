@@ -1,0 +1,39 @@
+# Datasets (fetched by scripts/fetch_isolet.sh)
+data/
+
+# C build output
+*.o
+*.so
+*.a
+*.exe
+c_ref/build/
+sw/build/
+
+# Xcelium
+xcelium.d/
+INCA_libs/
+*.shm/
+*.history
+*.log
+*.key
+*.diag
+waves.*
+cov_work/
+
+# Vivado
+*.jou
+*.str
+.Xil/
+*.cache/
+*.hw/
+*.ip_user_files/
+*.runs/
+*.sim/
+*.gen/
+vivado_pid*
+
+# Editors / OS
+.vscode/
+*.swp
+.DS_Store
+Thumbs.db
