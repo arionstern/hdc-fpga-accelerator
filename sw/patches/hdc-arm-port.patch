@@ -1,0 +1,94 @@
+diff --git a/src/libbin/CMakeLists.txt b/src/libbin/CMakeLists.txt
+index 9919a7e..6610d50 100644
+--- a/src/libbin/CMakeLists.txt
++++ b/src/libbin/CMakeLists.txt
+@@ -4,14 +4,24 @@ add_library(
+     bitmanip.cpp
+     )
+ 
++# [hdc-fpga] The x86 flags (BMI/AVX2) and the Intel-syntax objdump step only
++# work when targeting x86. Check whether the compiler accepts -mavx2 instead
++# of assuming it, so cross-compiling for Arm (e.g. KV260) builds cleanly.
++include(CheckCXXCompilerFlag)
++check_cxx_compiler_flag("-mavx2" LIBBIN_HAS_AVX2)
++
++if(LIBBIN_HAS_AVX2)
+ target_compile_options(
+     libbin
+     PRIVATE "-mbmi"
+     PRIVATE "-mbmi2"
+     PRIVATE "-mavx2")
++endif()
+ 
+ target_include_directories(libbin PUBLIC .)
+ 
++if(LIBBIN_HAS_AVX2)
+ add_custom_command(TARGET libbin POST_BUILD
+         COMMAND objdump ARGS --section=.text --visualize-jumps --source -M intel -CD "$<TARGET_FILE:libbin>" > "$<TARGET_FILE:libbin>.dump"
+-        COMMENT "Invoking: objdump $<TARGET_FILE_BASE_NAME:libbin>")
+\ No newline at end of file
++        COMMENT "Invoking: objdump $<TARGET_FILE_BASE_NAME:libbin>")
++endif()
+diff --git a/src/libbin/bitmanip.cpp b/src/libbin/bitmanip.cpp
+index 02479b3..1c55b2f 100644
+--- a/src/libbin/bitmanip.cpp
++++ b/src/libbin/bitmanip.cpp
+@@ -1,6 +1,10 @@
+ #include <array>
+ #include <cstdint>
++// [hdc-fpga] x86 intrinsics are only needed by the __ASM_LIBBIN (AVX2/BMI)
++// paths. Guarding them lets the portable C++ paths build on Arm.
++#ifdef __ASM_LIBBIN
+ #include <immintrin.h>
++#endif
+ 
+ namespace bitmanip {
+     bool get_bit(uint32_t val, uint32_t pos) {
+@@ -20,6 +24,7 @@ namespace bitmanip {
+         return acc;
+     }
+ 
++#ifdef __ASM_LIBBIN  // [hdc-fpga]
+     std::array<uint32_t, 32> _unpack_asm(uint32_t val) {
+         // Unpack bits into an accumulator
+         constexpr uint32_t datatype_size = sizeof(val);
+@@ -47,6 +52,7 @@ namespace bitmanip {
+ 
+         return acc;
+     }
++#endif  // [hdc-fpga] __ASM_LIBBIN
+ 
+     std::array<uint32_t, 32> unpack(uint32_t val) {
+ #ifdef __ASM_LIBBIN
+@@ -58,6 +64,7 @@ namespace bitmanip {
+ 
+     // TODO: Create accumulate_unpacked(val, arr)
+     // Unpack the values of "val" and accumulate them in "arr"
++#ifdef __ASM_LIBBIN  // [hdc-fpga]
+     void _accumulate_unpacked_asm(
+             uint32_t val,
+             std::array<uint32_t, 32> &acc
+@@ -81,6 +88,7 @@ namespace bitmanip {
+             _mm256_storeu_si256(acc_ptr+i, temp_acc);
+         }
+     }
++#endif  // [hdc-fpga] __ASM_LIBBIN
+     void _accumulate_unpacked_gen(
+             uint32_t val,
+             std::array<uint32_t, 32> &acc
+@@ -119,6 +127,7 @@ namespace bitmanip {
+         return word;
+     }
+ 
++#ifdef __ASM_LIBBIN  // [hdc-fpga]
+     uint32_t _threshold_pack_asm(const std::array<uint32_t, 32>& acc, uint32_t threshold) {
+         constexpr int acc_size = 32;
+         auto acc_ptr = (__m256i*) acc.data();
+@@ -202,6 +211,7 @@ namespace bitmanip {
+ 
+         return static_cast<uint32_t>(packed_word);
+     }
++#endif  // [hdc-fpga] __ASM_LIBBIN
+ 
+     uint32_t threshold_pack(const std::array<uint32_t, 32>& acc, uint32_t threshold) {
+ #ifdef __ASM_LIBBIN
