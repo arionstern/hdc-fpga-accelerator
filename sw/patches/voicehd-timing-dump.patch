@@ -1,5 +1,5 @@
 diff --git a/src/voicehd.cpp b/src/voicehd.cpp
-index ec59b9a..ee54d31 100644
+index ec59b9a..d5dab48 100644
 --- a/src/voicehd.cpp
 +++ b/src/voicehd.cpp
 @@ -1,4 +1,5 @@
@@ -8,7 +8,22 @@ index ec59b9a..ee54d31 100644
  #include <cstddef>
  #include <fstream>
  #include <iostream>
-@@ -112,15 +113,24 @@ float predict(
+@@ -6,6 +7,7 @@
+ #include <stdexcept>
+ #include <string>
+ #include <tuple>
++#include <type_traits>
+ #include <vector>
+ 
+ #include <argparse/argparse.hpp>
+@@ -108,19 +110,48 @@ float predict(
+         const label_t &labels,
+         const hdc::ItemMemory<VectorType> &idm,
+         const hdc::ContinuousItemMemory<VectorType> &cim,
+-        const hdc::AssociativeMemory<VectorType> &am) {
++        const hdc::AssociativeMemory<VectorType> &am,
++        std::ostream *dump = nullptr,   // [hdc-fpga] golden dump file
++        bool dump_query = false) {      // [hdc-fpga] also dump query vectors
      assert(labels.size() == test_data.size());
  
      std::size_t correct = 0;
@@ -23,6 +38,24 @@ index ec59b9a..ee54d31 100644
          if (pred_label == labels[i]) {
              correct++;
          }
++
++        // [hdc-fpga] Golden dump, one line per sample (outside the timer):
++        // <sample> <label> <pred> <hamming> <level_0> ... <level_616> [<query_hex>]
++        if (dump) {
++            *dump << i << " " << labels[i] << " " << pred_label << " ";
++            if constexpr (std::is_same_v<VectorType, hdc::bin_t>) {
++                *dump << query.hamming(am.at(pred_label));
++            } else {
++                *dump << -1;  // Hamming distance only exists for binary HDC
++            }
++            for (float amp : test_data[i]) {
++                *dump << " " << get_amplitude_bin(amp, cim.size());
++            }
++            if (dump_query) {
++                *dump << " " << query << std::dec;  // << query leaves hex mode on
++            }
++            *dump << "\n";
++        }
      }
  
 +    // [hdc-fpga] Average inference time per sample, in microseconds
@@ -31,5 +64,43 @@ index ec59b9a..ee54d31 100644
 +              << " us/sample" << std::endl;
 +
      return (float)correct/(float)test_data.size()*100.;
+ }
+ 
+@@ -275,7 +306,20 @@ int voicehd(const argparse::ArgumentParser& args) {
+         am  = std::get<2>(ret);
+     }
+ 
+-    float accuracy = predict(test_dataset, test_labels, idm, cim, am);
++    // [hdc-fpga] Open the golden dump file if --dump was given
++    std::ofstream dump_file;
++    if (args.is_used("--dump")) {
++        dump_file.open(args.get("--dump"));
++        if (!dump_file.is_open()) {
++            std::cerr << "Could not open dump file: " << args.get("--dump")
++                      << std::endl;
++            return -1;
++        }
++    }
++
++    float accuracy = predict(test_dataset, test_labels, idm, cim, am,
++                             dump_file.is_open() ? &dump_file : nullptr,
++                             args.get<bool>("--dump-query"));
+     std::cout << "Accuracy: " << accuracy << "%" << std::endl;
+ 
+     return 0;
+@@ -308,6 +352,15 @@ auto add_args(argparse::ArgumentParser& program) {
+               "saved as im.txt, ContinuousItemMemory as cim.txt, and "
+               "AssociativeMemory as am.txt");
+ 
++    // [hdc-fpga] Golden dump for the hardware testbench
++    program.add_argument("--dump")
++        .help("Write per-sample label, prediction, Hamming distance and "
++              "level indices to the given file.");
++    program.add_argument("--dump-query")
++        .help("Also write each encoded query vector (hex) to the dump.")
++        .default_value(false)
++        .implicit_value(true);
++
+     return program;
  }
  
