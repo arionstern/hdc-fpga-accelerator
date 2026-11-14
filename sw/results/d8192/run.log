@@ -1,0 +1,6 @@
+voicehd binary
+voicehd: retrain: 0 levels: 10 D: 8192
+Inference time: 15404.7 us/sample
+Accuracy: 87.1713%
+launcher: voicehd exited with 0 after 137.7 s (train + test)
+===EXIT 0===
