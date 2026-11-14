@@ -93,8 +93,12 @@ Results are unchanged.
 
 | Config            | Test accuracy | Avg inference time (Cortex-A53) |
 |-------------------|---------------|---------------------------------|
-| D=8192, L=10      | TBD (~87%)    | TBD                             |
-| D=8192, L=10, r=3 | TBD (~90%)    | TBD                             |
+| D=8192, L=10      | 87.17%        | 15.4 ms/sample                  |
+| D=8192, L=10, r=3 | 88.45%        | 15.4 ms/sample                  |
+
+Inference time covers encode + Hamming search only, averaged over all 1,559
+test samples. With `-r 3`, hdc's retraining loop never applies the last round
+of corrections, so it effectively retrains twice.
 
 ## Status
 
