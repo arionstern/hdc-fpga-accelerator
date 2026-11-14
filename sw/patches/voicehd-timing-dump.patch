@@ -1,0 +1,35 @@
+diff --git a/src/voicehd.cpp b/src/voicehd.cpp
+index ec59b9a..ee54d31 100644
+--- a/src/voicehd.cpp
++++ b/src/voicehd.cpp
+@@ -1,4 +1,5 @@
+ #include <cassert>
++#include <chrono>
+ #include <cstddef>
+ #include <fstream>
+ #include <iostream>
+@@ -112,15 +113,24 @@ float predict(
+     assert(labels.size() == test_data.size());
+ 
+     std::size_t correct = 0;
++    // [hdc-fpga] Running total of encode + search time over all samples
++    std::chrono::steady_clock::duration elapsed{0};
+ 
+     for (std::size_t i = 0; i < test_data.size(); i++) {
++        auto t0 = std::chrono::steady_clock::now();  // [hdc-fpga]
+         auto query = encode_query(test_data[i], idm, cim);
+         int pred_label = am.search(query);
++        elapsed += std::chrono::steady_clock::now() - t0;  // [hdc-fpga]
+         if (pred_label == labels[i]) {
+             correct++;
+         }
+     }
+ 
++    // [hdc-fpga] Average inference time per sample, in microseconds
++    double total_us = std::chrono::duration<double, std::micro>(elapsed).count();
++    std::cout << "Inference time: " << total_us / test_data.size()
++              << " us/sample" << std::endl;
++
+     return (float)correct/(float)test_data.size()*100.;
+ }
+ 
