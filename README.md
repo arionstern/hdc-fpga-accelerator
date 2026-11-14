@@ -18,9 +18,10 @@ on the ISOLET spoken-letter dataset, running on the AMD Kria KV260.
 | `rtl/`         | SystemVerilog design                                         |
 | `tb/`          | Testbenches, SVA assertions, coverage                        |
 | `sw/hdc/`      | [Zeldax64/hdc](https://github.com/Zeldax64/hdc) (git submodule, unmodified) |
-| `sw/patches/`  | Our changes to hdc (timing, golden-model dump)               |
+| `sw/patches/`  | Our changes to hdc (Arm port, timing, golden-model dump)     |
+| `sw/launcher/` | Launcher that runs voicehd + dataset on a cluster board      |
 | `sw/results/`  | Baseline logs, model files, and golden dumps from the board  |
-| `scripts/`     | Setup, baseline, regression, and synthesis scripts           |
+| `scripts/`     | Job packing, output splitting, and later regression/synthesis scripts |
 | `docs/`        | Proposal, verification plan, diagrams, report                |
 
 `sw/hdc` is kept as an upstream submodule and never edited directly. Everything
@@ -28,20 +29,38 @@ we change lives in `sw/patches/`, so it's clear what is ours and what is theirs.
 
 ## Software baseline
 
-On the KV260 (or any Linux machine with g++ 9+ and CMake 3.11+):
+The baseline runs on the course KV260 cluster. You build on the headnode
+(`ece-b312-recon2.ad.ufl.edu`) with the AMD SDK cross-compiler, and
+`kv-submit` runs the program on a free board. Only the executable and a
+bitstream reach the board, and only stdout comes back. So
+`scripts/make_job.sh` bundles voicehd and the dataset into one executable
+(`voicehd_job`), and `scripts/split_output.sh` turns the printed output back
+into files.
+
+On the headnode:
 
 ```bash
+# hdc's argparse submodule uses an SSH URL; use HTTPS instead
+git config --global url."https://github.com/".insteadOf git@github.com:
 git clone --recursive https://github.com/arionstern/hdc-fpga-accelerator.git
 cd hdc-fpga-accelerator
-./scripts/setup_sw.sh        # fetch hdc, apply our patch, Release build
-./scripts/run_baseline.sh    # D=8192, L=10, no retraining
-./scripts/run_baseline.sh -r 3   # optional: 3 retraining passes
+
+# Apply our patches and build voicehd for Arm (Release)
+git -C sw/hdc apply ../patches/hdc-arm-port.patch ../patches/voicehd-timing-dump.patch
+cmake -B sw/hdc/build -S sw/hdc -DCMAKE_BUILD_TYPE=Release
+cmake --build sw/hdc/build --target voicehd -j8
+
+# Bundle, run on a board, split the results
+./scripts/make_job.sh
+kv-submit -s ./voicehd_job -b <any .bin> -- -d 8192 --dump-query > run_output.txt
+./scripts/split_output.sh run_output.txt sw/results/d8192
 ```
 
-If `--recursive` fails on hdc's argparse submodule (it uses an SSH URL),
-just run `setup_sw.sh`: it rewrites that URL to HTTPS for its own git command.
+For 3 retraining passes, add `-r 3` after `-d 8192` and split into
+`sw/results/d8192_r3`. Any bitstream works for `-b`; the baseline doesn't use
+the FPGA.
 
-`run_baseline.sh` writes to `sw/results/d8192/` (or `d8192_r3/`):
+The results folder contains:
 
 | File              | Contents                                                       |
 |-------------------|----------------------------------------------------------------|
@@ -54,7 +73,14 @@ just run `setup_sw.sh`: it rewrites that URL to HTTPS for its own git command.
 Each vector is written as 32-bit words in hex, 8 characters per word. Within
 a word, the most significant bit is the lowest dimension.
 
-### Our patch (`sw/patches/voicehd-timing-dump.patch`)
+### Our patches
+
+`hdc-arm-port.patch`: hdc's `libbin` assumes an x86 CPU (AVX2/BMI flags,
+x86 intrinsics, an Intel-syntax objdump step). The patch enables those only
+when the compiler supports them, so Arm uses hdc's portable C++ paths.
+Results are unchanged.
+
+`voicehd-timing-dump.patch`:
 
 - `std::chrono` timing around the encode + search of each test sample in
   `predict()`. Reports the average time per sample over all 1,559 test samples.

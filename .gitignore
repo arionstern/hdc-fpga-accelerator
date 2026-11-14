@@ -8,6 +8,9 @@ data/
 *.exe
 c_ref/build/
 sw/build/
+sw/launcher/build/
+voicehd_job
+run_output.txt
 
 # Xcelium
 xcelium.d/
