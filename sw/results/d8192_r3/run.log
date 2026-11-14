@@ -1,0 +1,12 @@
+voicehd binary
+voicehd: retrain: 3 levels: 10 D: 8192
+Inference time: 16804.4 us/sample
+Iteration: 0 Accuracy on train dataset: 88.7785 Accuracy on test dataset: 87.1713
+Inference time: 16608.9 us/sample
+Iteration: 1 Accuracy on train dataset: 90.9266 Accuracy on test dataset: 88.3259
+Inference time: 17119.7 us/sample
+Iteration: 2 Accuracy on train dataset: 91.5037 Accuracy on test dataset: 88.4541
+Inference time: 15382.8 us/sample
+Accuracy: 88.4541%
+launcher: voicehd exited with 0 after 223.7 s (train + test)
+===EXIT 0===
