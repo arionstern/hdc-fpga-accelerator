@@ -15,6 +15,7 @@ INCA_libs/
 *.shm/
 *.history
 *.log
+!sw/results/**/run.log
 *.key
 *.diag
 waves.*

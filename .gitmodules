@@ -1,0 +1,3 @@
+[submodule "sw/hdc"]
+	path = sw/hdc
+	url = https://github.com/Zeldax64/hdc.git
