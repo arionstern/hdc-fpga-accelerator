@@ -41,3 +41,9 @@ vivado_pid*
 *.swp
 .DS_Store
 Thumbs.db
+
+# Simulator work folders
+tb/work/
+work/
+transcript
+*.wlf
