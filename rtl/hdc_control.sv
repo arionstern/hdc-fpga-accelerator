@@ -19,7 +19,7 @@ module hdc_control
     output logic                            bundler_valid,
     output logic                            hold_en,
 
-    // outputs to distance_argmin
+    // outputs to hamming_unit and distance_argmin
     output logic                            ham_valid,
     output logic [CLASS_W-1:0]              ham_class_idx,
     output logic                            ham_last, 
@@ -94,7 +94,7 @@ module hdc_control
 
     // process 3: next-state logic and outputs
     always_comb begin
-        // defaults: hold current values and deassert control signals
+        // defaults: hold current values (prevent latches)
         next_state = state_r;
         next_c = c_r;
         next_f = f_r;
