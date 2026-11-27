@@ -1,7 +1,9 @@
 // tb_hamming_unit.sv: unit testbench for rtl/hamming_unit.sv (testbench 1)
 //
-// Skeleton only. Fill in the sections marked TODO.
-//
+// Self-checking testbench: expected distance = $countones(sample ^ class).
+// Tests: all-zero, all-different, every single bit, 1000 random,
+// last flag, and random gaps between inputs.
+
 // Structure:
 //   1. clock and reset    2. DUT    3. send() stimulus task
 //   4. checker            5. test sequence and report
@@ -43,6 +45,15 @@ module tb_hamming_unit;
   exp_t expected[$];
   int passes = 0, fails = 0;
 
+  // make a random W-bit chunk, 32 bits at a time
+  function automatic logic [W-1:0] rand_chunk();
+    logic [W-1:0] r;
+    for (int i = 0; i < W / 32; i++) r[32*i +: 32] = $urandom;
+    return r;
+  endfunction
+
+
+
   // 3. stimulus: drive one input, remember the right answer
   task send(input logic [W-1:0] s, c, input int cls, input bit last);
 
@@ -83,7 +94,7 @@ module tb_hamming_unit;
            last_out === e.last) begin
           passes++;
         end else begin
-          $error("Mismatch: gshouot %0d / %0d / %0b, expected %0d / %0d / %0b",
+          $error("Mismatch: got %0d / %0d / %0b, expected %0d / %0d / %0b",
                 distance, class_index_out, last_out,
                 e.distance, e.class_index, e.last);
           fails++;
@@ -91,6 +102,14 @@ module tb_hamming_unit;
       end
     end
 
+  end
+
+  // last_out must never be 1 without a result
+  always @(posedge clk) begin
+    if (!rst && last_out && !valid_out) begin
+      $error("last_out is 1 but valid_out is 0");
+      fails++;
+    end
   end
 
   // 5. test sequence + report
@@ -107,6 +126,34 @@ module tb_hamming_unit;
 
 
     send('0, '0, 0, 0);         // two all-zero chunks, class 0, not last
+    send('1, '0, 1, 0);   // every bit differs --> expect 512
+
+    // one differing bit at every position 0..511 --> expect distance 1 each time
+    for (int b = 0; b < W; b++) begin
+      logic [W-1:0] one_bit;
+      one_bit    = '0;
+      one_bit[b] = 1;
+      send(one_bit, '0, b % CLASSES, 0);
+    end
+
+    // random chunks, back to back --> realistic distances (~256)
+    repeat (1000) begin
+      send(rand_chunk(), rand_chunk(), $urandom_range(0, CLASSES - 1), 0);
+    end
+
+    // a short "sample": last = 1 only on the final input
+    for (int k = 0; k < 5; k++) begin
+      send(rand_chunk(), rand_chunk(), k, (k == 4));
+    end
+
+
+    // inputs with gaps of random length in between
+    repeat (50) begin
+      send(rand_chunk(), rand_chunk(), $urandom_range(0, CLASSES - 1), 0);
+      repeat ($urandom_range(1, 5)) @(posedge clk);   // idle for a few cycles
+    end
+
+
 
     // wait until every expected answer has been checked (max 100 cycles)
     repeat (100) begin
