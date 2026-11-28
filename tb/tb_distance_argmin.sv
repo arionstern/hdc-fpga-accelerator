@@ -45,20 +45,61 @@ module tb_distance_argmin;
   // 4. tasks
   // start a new sample: zero the DUT's totals (and ours)
   task start_sample();
-    // TODO: pulse clear for one cycle, zero totals[]
+    // zero the DUT's totals: clear high for one clock edge
+    clear <= 1;
+    @(posedge clk);
+    clear <= 0;
+
+    // zero our own totals too
+    foreach (totals[k]) totals[k] = '0;
+
   endtask
 
   // send one chunk distance for one class
   // (argument can't be named "dist": SystemVerilog keyword)
   task send(input int distance, input int cls, input bit is_last);
-    // TODO: drive valid_in / distance_in / class_index / last for one cycle,
-    //       add distance to totals[cls]
+    // drive the DUT inputs for one cycle
+    valid_in    <= 1;
+    distance_in <= distance;
+    class_index <= cls;
+    last        <= is_last;
+
+    // remember it: add to our own total for this class
+    totals[cls] += distance;
+
+    @(posedge clk);
+    valid_in <= 0;
+    last     <= 0;
   endtask
 
   // wait for the result and compare it with the smallest total
   task check_result();
-    // TODO: wait for result_valid, find the expected winner in totals[]
-    //       (smallest, tie -> lowest class), compare class_out / distance_out
+    int best_class;
+    int best_total;
+
+    // find the expected winner: smallest total, tie -> lowest class
+    best_class = 0;
+    best_total = totals[0];
+    for (int k = 1; k < CLASSES; k++) begin
+      if (totals[k] < best_total) begin
+        best_total = totals[k];
+        best_class = k;
+      end
+    end
+
+    // wait for the DUT's answer (searches for 26 cycles after last)
+    wait (result_valid == 1);
+    @(posedge clk);   // let class_out / distance_out settle
+
+    // compare
+    if (class_out === best_class && distance_out === best_total) begin
+      passes++;
+    end else begin
+      $error("Mismatch: got class %0d distance %0d, expected class %0d distance %0d",
+            class_out, distance_out, best_class, best_total);
+      fails++;
+    end
+
   endtask
 
   // 5. test sequence + report
@@ -70,13 +111,38 @@ module tb_distance_argmin;
     class_index <= 0;
     last        <= 0;
 
-
-
     repeat (3) @(posedge clk);
     rst <= 0;
 
-    // tests go here later
-    // TODO: print summary
+    // test 1: class 7 is clearly closest (100 per chunk vs 300 for the rest)
+    start_sample();
+    for (int c = 0; c < CHUNKS; c++) begin
+      for (int k = 0; k < CLASSES; k++) begin
+        send((k == 7) ? 100 : 300,          // distance
+            k,                             // class
+            (c == CHUNKS-1 && k == CLASSES-1));     // last: final chunk AND final class
+      end
+    end
+    check_result();
+
+
+
+
+    // final result
+    if (fails == 0) $display("PASS: %0d of %0d samples correct", passes, passes);
+    else            $display("FAIL: %0d passed, %0d failed", passes, fails);
+
+
     $finish;
   end
+
+
+  // stop a hung simulation (e.g. result_valid never comes)
+  initial begin
+    #1ms;
+    $error("Timeout: no result");
+    $finish;
+  end
+
+
 endmodule
