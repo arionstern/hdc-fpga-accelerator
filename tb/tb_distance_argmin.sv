@@ -167,6 +167,41 @@ module tb_distance_argmin;
       check_result();
     end
 
+
+    // test 5: random samples with idle gaps between inputs
+    repeat (20) begin
+      start_sample();
+      for (int c = 0; c < CHUNKS; c++) begin
+        for (int k = 0; k < CLASSES; k++) begin
+          send($urandom_range(0, W), k, (c == CHUNKS - 1 && k == CLASSES - 1));
+          repeat ($urandom_range(0, 5)) @(posedge clk);   // 0..N idle cycles
+        end
+      end
+      check_result();
+    end
+
+
+    // test 6: abort half a sample, then a full new sample must ignore it
+    start_sample();
+    for (int c = 0; c < CHUNKS / 2; c++) begin          // only half the chunks
+      for (int k = 0; k < CLASSES; k++) begin
+        send((k == 5) ? W : 0, k, 0);                 // no last: sample is abandoned
+      end
+    end
+
+    // new sample: class 5 should win
+    start_sample();
+    for (int c = 0; c < CHUNKS; c++) begin
+      for (int k = 0; k < CLASSES; k++) begin
+        send((k == 5) ? 100 : 300, k, (c == CHUNKS - 1 && k == CLASSES - 1));
+      end
+    end
+    check_result();
+
+
+
+
+
     // final result
     if (fails == 0) $display("PASS: %0d of %0d samples correct", passes, passes);
     else            $display("FAIL: %0d passed, %0d failed", passes, fails);
