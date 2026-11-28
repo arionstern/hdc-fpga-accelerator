@@ -104,6 +104,8 @@ module tb_distance_argmin;
 
   // 5. test sequence + report
   initial begin
+    int edge_winners[2];   // test 3's winners (declarations go first in the block)
+
     // reset: inputs idle, rst held high, then released
     clear       <= 0;
     valid_in    <= 0;
@@ -125,8 +127,45 @@ module tb_distance_argmin;
     end
     check_result();
 
+    // test 2: tie between class 3 and class 12 -> lower class (3) must win
+    start_sample();
+    for (int c = 0; c < CHUNKS; c++) begin
+      for (int k = 0; k < CLASSES; k++) begin
+        send((k == 3 || k == 12) ? 100 : 300,
+            k,
+            (c == CHUNKS - 1 && k == CLASSES - 1));
+      end
+    end
+    check_result();
 
 
+    // test 3: winner is the first class (0), then the last class (25)
+    edge_winners = '{0, CLASSES-1};
+    foreach (edge_winners[i]) begin
+      start_sample();
+      for (int c = 0; c < CHUNKS; c++) begin
+        for (int k = 0; k < CLASSES; k++) begin
+          send((k == edge_winners[i]) ? 100 : 300,
+              k,
+              (c == CHUNKS - 1 && k == CLASSES - 1));
+        end
+      end
+      check_result();
+    end
+
+
+    // test 4: random samples, every chunk distance random 0..512
+    repeat (2000) begin
+      start_sample();
+      for (int c = 0; c < CHUNKS; c++) begin
+        for (int k = 0; k < CLASSES; k++) begin
+          send($urandom_range(0, W),
+              k,
+              (c == CHUNKS - 1 && k == CLASSES - 1));
+        end
+      end
+      check_result();
+    end
 
     // final result
     if (fails == 0) $display("PASS: %0d of %0d samples correct", passes, passes);
@@ -139,7 +178,7 @@ module tb_distance_argmin;
 
   // stop a hung simulation (e.g. result_valid never comes)
   initial begin
-    #1ms;
+    #10ms;
     $error("Timeout: no result");
     $finish;
   end
