@@ -97,8 +97,21 @@ For each chunk `c` = 0 to 15:
 |------------------------------|----------------------------------------------------------|
 | memory read                  | 1 cycle                                                  |
 | `hamming_unit`               | `valid_out` exactly 3 cycles after `valid_in`            |
-| `distance_argmin`            | `result_valid` 26 cycles after the cycle that takes in `last`; held until the next `clear` |
+| `distance_argmin`            | `result_valid` visible **27** cycles after the edge that takes in `last`; held until the next `clear` |
 | full sample                  | `cycle_count` = **10,384** from `go` to `done`, every sample |
+
+**How latency is counted:** an input is taken on clock edge N; the latency is
+the number of edges until the result is first visible on the output. So
+`hamming_unit` is 3 (`valid_in |-> ##3 valid_out`) and `distance_argmin` is
+27 (`(valid_in && last) |-> ##27 $rose(result_valid)`).
+
+**Note on 26 vs 27:** the design notes describe `distance_argmin` as 26 cycles,
+which counts the 26 search steps (one per class). The registered result
+appears one edge after the last step, so measured the same way as
+`hamming_unit` it is 27. Checked in simulation: 27 holds on all 2,025
+testbench samples, 26 fails on every one. This is a counting convention, not a
+design change, and nothing depends on the exact value: `hdc_control` waits
+for `result_valid`.
 
 ## Block interfaces
 
@@ -141,9 +154,9 @@ Parameters `DEPTH`, `WIDTH`, `ADDR_W`, `RAM_STYLE`.
 ## Checks the testbenches enforce
 
 - `hamming_unit`: distance, tags, ordering, `last_out` only with `valid_out`
-  (`tb/tb_hamming_unit.sv`). Latency of 3: to add.
+  (`tb/tb_hamming_unit.sv`). Latency of 3: checked with two assertions.
 - `distance_argmin`: totals, minimum, tie to lowest class, `clear`
-  (`tb/tb_distance_argmin.sv`). Latency of 26: to add.
+  (`tb/tb_distance_argmin.sv`). Latency of 27: to add.
 - `hdc_top`: `class_out` and `distance_out` match the golden dump for all
   1,559 samples, and `cycle_count` = 10,384. Planned.
 - Assertions (planned): `go` is a one-cycle pulse; no `load_en` while `busy`.

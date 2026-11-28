@@ -104,6 +104,39 @@ module tb_hamming_unit;
 
   end
 
+  // latency: every input produces valid_out exactly 3 cycles later
+  assert property (@(posedge clk) disable iff (rst)
+    valid_in |-> ##3 valid_out)
+    else begin $error("valid_out not 3 cycles after valid_in"); fails++; end
+
+  // and every valid_out had an input exactly 3 cycles earlier
+  assert property (@(posedge clk) disable iff (rst)
+    valid_out |-> $past(valid_in, 3))
+    else begin $error("valid_out without valid_in 3 cycles earlier"); fails++; end
+
+  // ---------------------------------------------------------------------------
+  // Reference only: the same latency check without assertions (counter version).
+  // Not used, because it would report the same bug twice alongside the
+  // assertions above. It does report the actual latency in the message.
+  // To use it instead: delete the two assertions, uncomment the block below,
+  // and add the three marked lines inside the checker.
+  // ---------------------------------------------------------------------------
+  // int cycle = 0;
+  // always @(posedge clk) cycle <= cycle + 1;   // <= so every block reads the
+  //                                             // same (old) value on an edge
+  // int in_cycle[$];                            // cycle each input entered
+  // always @(posedge clk)
+  //   if (!rst && valid_in) in_cycle.push_back(cycle);
+  //
+  // Inside the checker:
+  //   int latency;                              // top of the always block
+  //   ...
+  //   latency = cycle - in_cycle.pop_front();   // right after e = pop_front()
+  //   if (latency != 3) begin
+  //     $error("Latency %0d cycles, expected 3", latency);
+  //     fails++;
+  //   end
+
   // last_out must never be 1 without a result
   always @(posedge clk) begin
     if (!rst && last_out && !valid_out) begin
