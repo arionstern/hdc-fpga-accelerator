@@ -210,6 +210,17 @@ module tb_distance_argmin;
     $finish;
   end
 
+  // latency: result_valid rises exactly 27 cycles after the last input is taken
+  assert property (@(posedge clk) disable iff (rst)
+    (valid_in && last) |-> ##27 $rose(result_valid))
+    else begin $error("result_valid not 27 cycles after last"); fails++; end
+
+  // and every rise of result_valid had a last input exactly 27 cycles earlier
+  assert property (@(posedge clk) disable iff (rst)
+    $rose(result_valid) |-> $past(valid_in && last, 27))
+    else begin $error("result_valid rose without last 27 cycles earlier"); fails++; end
+
+
 
   // stop a hung simulation (e.g. result_valid never comes)
   initial begin
