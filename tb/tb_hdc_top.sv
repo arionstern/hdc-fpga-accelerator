@@ -63,7 +63,7 @@ module tb_hdc_top;
   localparam logic [1:0] SEL_LEVEL   = 2'd2;   // Continuous Item Memory: level vectors (cim.txt)
   localparam logic [1:0] SEL_CLASS   = 2'd3;   // Associative Memory: class vectors (am.txt)
 
-  localparam int MAX_SAMPLES = 5;   // small while developing; 1559 for the full run
+  localparam int MAX_SAMPLES = 1559;   // small while developing; 1559 for the full run
 
 
   // model arrays: one 8192-bit vector per line ($readmemh)
@@ -207,6 +207,11 @@ endtask
     load_levels();      // put this sample's 617 levels into the feature buffer
     run_sample();      // pulse go, wait for done
     check_result();      // compare class_out, distance_out, cycle_count
+    
+    // progress: print every 10 samples
+    if ((passes + fails) % 10 == 0)
+      $display("%0d of %0d samples done (%0d failed so far)", passes + fails, MAX_SAMPLES, fails);
+
   end
   $fclose(dump_fd);
 
