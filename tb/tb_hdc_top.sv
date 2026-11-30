@@ -1,6 +1,5 @@
 // tb_hdc_top.sv: full-system testbench for rtl/hdc_top.sv
 //
-// Skeleton only. Fill in the sections marked TODO.
 //
 // Loads the model files (im/cim/am) into the DUT once, then for each line of
 // the golden dump: loads that sample's 617 levels, pulses go, waits for done,
@@ -78,6 +77,54 @@ module tb_hdc_top;
 
   int passes = 0, fails = 0;
 
+  bit first_sample = 1;   // 1 for the first sample after reset (controller starts from IDLE)
+
+  `ifdef COVERAGE
+  // functional coverage: which situations did the 1,559 samples exercise?
+  covergroup sample_cg;
+    // did every class win at least once?
+    cp_class: coverpoint class_out {
+      bins cls[] = {[0:CLASSES-1]};
+    }
+
+    // samples the C++ got right vs. wrong (hardware must match both)
+    cp_correct: coverpoint (pred == label) {
+      bins right = {1};
+      bins wrong = {0};
+    }
+
+    cp_start: coverpoint first_sample {       // controller started from IDLE vs DONE
+      bins from_idle = {1};
+      bins from_done = {0};
+    }
+
+    cp_label: coverpoint label {
+      bins letter[] = {[0:CLASSES-1]};
+    }
+
+
+
+    // how close the winning class was
+    cp_distance: coverpoint distance_out {
+      ignore_bins low       = {[0:1099]};       // one wide bucket below the real range
+      bins mid[14]          = {[1100:2499]};    // 14 buckets of 100 where real values fall
+      ignore_bins high      = {[2500:4095]};    // wide bucket above the real range
+      ignore_bins very_high = {[4096:8192]};    // half or more of the bits differ
+    }
+    // every class, both right and wrong
+    class_x_correct: cross cp_class, cp_correct;
+  endgroup
+
+  // per feature: every level vector used by the encoder
+  covergroup level_cg with function sample(int lvl);
+    cp_level: coverpoint lvl { bins lv[] = {[0:LEVELS-1]}; }
+  endgroup
+
+  sample_cg cg = new();
+  level_cg  lcg = new();
+
+`endif
+
   // 4. tasks
   // write every chunk of the three model memories (once, after reset)
   task load_model();
@@ -143,8 +190,12 @@ module tb_hdc_top;
 
   // write this sample's 617 level indices into the feature buffer
   task load_levels();
-    for (int f = 0; f < FEATURES; f++)
+    for (int f = 0; f < FEATURES; f++) begin
       write_mem(SEL_FEATURE, f, levels[f]);
+      `ifdef COVERAGE
+        lcg.sample(levels[f]);
+      `endif
+    end
   endtask
 
   // start one sample and wait until it is done
@@ -161,6 +212,11 @@ endtask
 
   // compare the DUT's result with this dump line
 task check_result();
+
+  `ifdef COVERAGE
+    cg.sample();
+  `endif
+
   if (class_out === pred && distance_out === hamming && cycle_count === CYCLES_PER_SAMPLE) begin
     passes++;
   end else begin
@@ -207,6 +263,8 @@ endtask
     load_levels();      // put this sample's 617 levels into the feature buffer
     run_sample();      // pulse go, wait for done
     check_result();      // compare class_out, distance_out, cycle_count
+
+    first_sample = 0;   // every later sample starts from DONE
     
     // progress: print every 10 samples
     if ((passes + fails) % 10 == 0)
@@ -219,11 +277,16 @@ endtask
   if (fails == 0) $display("PASS: %0d of %0d samples correct", passes, passes);
   else            $display("FAIL: %0d passed, %0d failed", passes, fails);
 
+  `ifdef COVERAGE
+    $display("Coverage: per-sample %0.1f%%, levels %0.1f%%",
+            cg.get_inst_coverage(), lcg.get_inst_coverage());
+  `endif
+
     $finish;
   end
 
+
   // 7. stop a hung simulation
-// 7. stop a hung simulation
   initial begin
     #300ms;
     $error("Timeout: simulation ran too long");
