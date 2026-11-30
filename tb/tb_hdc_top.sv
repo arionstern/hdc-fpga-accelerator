@@ -227,14 +227,50 @@ task check_result();
   end
 endtask
 
-  // 5. assertions
-  // go must be a one-cycle pulse
+  // 5. assertions (protocol rules from docs/interface.md)
+
+  // go must be a one-cycle pulse (holding it high restarts the DUT after DONE)
   assert property (@(posedge clk) disable iff (rst) go |=> !go)
     else begin $error("go held high for more than one cycle"); fails++; end
 
-  // never load a memory while a sample is running
+  // never load a memory while a sample is running (it would corrupt the sample)
   assert property (@(posedge clk) disable iff (rst) !(load_en && busy))
     else begin $error("load_en while busy"); fails++; end
+
+  // go only when the DUT is idle (it silently ignores go mid-sample)
+  assert property (@(posedge clk) disable iff (rst)
+    go |-> !$past(busy))
+    else begin $error("go while busy"); fails++; end
+
+  // outputs hold steady while done, until the next go
+  assert property (@(posedge clk) disable iff (rst)
+    (done && !go) |=> $stable(class_out) && $stable(distance_out) && $stable(cycle_count))
+    else begin $error("outputs changed while done"); fails++; end
+
+  // no unknown (X/Z) bits on the outputs when done
+  assert property (@(posedge clk) disable iff (rst)
+    done |-> !$isunknown({class_out, distance_out, cycle_count}))
+    else begin $error("X on outputs while done"); fails++; end
+
+  // done arrives within 10,394 cycles of go (expected 10,384; catches a hang early)
+  assert property (@(posedge clk) disable iff (rst)
+    go |-> ##[1:CYCLES_PER_SAMPLE + 10] done)
+    else begin $error("done did not arrive in time"); fails++; end
+
+      
+  `ifdef COVERAGE
+    // the feature buffer was reloaded while the DUT sat in DONE (between samples)
+    cover property (@(posedge clk) disable iff (rst) done && load_en);
+
+    // go arrived while in DONE: a back-to-back sample start
+    cover property (@(posedge clk) disable iff (rst) done && go);
+
+    cover property (@(posedge clk) disable iff (rst) go && !done);     // start from IDLE (first sample)
+
+
+  `endif
+
+
 
   // 6. test sequence + report
   initial begin
