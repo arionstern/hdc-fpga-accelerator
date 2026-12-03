@@ -50,3 +50,6 @@ transcript
 
 **/ip_repo/edit_*/
 *.pb
+
+sw/fpga/build/
+sw/fpga/hdc_fpga
