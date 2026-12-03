@@ -20,6 +20,10 @@
 
 // user_app register map (word addresses)
 constexpr std::size_t FEATURE_BASE = 0x00000;  // + f, f = 0..616
+constexpr std::size_t STAGE_BASE   = 0x01000;  // + j, j = 0..15: 32-bit lanes of the 512-bit staging word
+constexpr std::size_t LOAD_SEL     = 0x02000;  // 1 = Item, 2 = Continuous Item, 3 = Associative
+constexpr std::size_t LOAD_ADDR    = 0x02001;  // start address {index, chunk}
+constexpr std::size_t LOAD_COMMIT  = 0x02002;  // write staging word, then LOAD_ADDR += 1
 constexpr std::size_t GO           = 0x3FFFD;  // write 1: one-cycle go pulse
 constexpr std::size_t CYCLE_COUNT  = 0x3FFFE;  // cycles from go to done
 constexpr std::size_t STATUS       = 0x3FFFF;  // bit 0 done, bit 1 busy
@@ -107,6 +111,17 @@ HdcData loadData() {
   return d;
 }
 
+// Piece 2: load one model memory. LOAD_ADDR auto-increments after each commit,
+// so writing chunks in [vector][chunk] order puts chunk c of vector i at {i, c}.
+void loadMemory(Board &board, std::uint32_t sel, const std::vector<std::uint32_t> &lanes) {
+  board.writeWord(LOAD_SEL, sel);
+  board.writeWord(LOAD_ADDR, 0);
+  for (std::size_t k = 0; k < lanes.size(); k += LANES) {
+    board.write(&lanes[k], STAGE_BASE, LANES);  // 16 lanes = one 512-bit chunk
+    board.writeWord(LOAD_COMMIT, 1);
+  }
+}
+
 int main() {
   try {
     // piece 1: the data
@@ -126,20 +141,30 @@ int main() {
     std::cout << "STATUS after programming: 0x" << std::hex << board.readWord(STATUS) << std::dec
               << "\n";
 
-    std::vector<std::uint32_t> zeros(FEATURES, 0);
-    board.write(zeros.data(), FEATURE_BASE, FEATURES);
-    Timer timer;
-    timer.start();
-    board.writeWord(GO, 1);
-    while ((board.readWord(STATUS) & 0x1) == 0) {
-    }
-    timer.stop();
+    // piece 2: load the model (once)
+    Timer load_timer;
+    load_timer.start();
+    loadMemory(board, 1, data.item);
+    loadMemory(board, 2, data.level);
+    loadMemory(board, 3, data.cls);
+    load_timer.stop();
+    std::cout << "Model loaded in " << load_timer.elapsedTime() * 1e3 << " ms\n";
 
+    // check with sample 0: real levels, compare with the C++ answer
+    std::vector<std::uint32_t> lv(s0.levels, s0.levels + FEATURES);
+    board.write(lv.data(), FEATURE_BASE, FEATURES);
+    board.writeWord(GO, 1);
+    std::uint32_t status;
+    while (((status = board.readWord(STATUS)) & 0x1) == 0) {
+    }
+    std::uint32_t cls = (status >> 8) & 0x1F;      // STATUS[12:8]
+    std::uint32_t dist = (status >> 16) & 0x3FFF;  // STATUS[29:16]
     std::uint32_t cycles = board.readWord(CYCLE_COUNT);
-    std::cout << "CYCLE_COUNT: " << cycles << " (expected " << EXPECTED_CYCLES << ")\n";
-    std::cout << "Time (GO to done, incl. polling): " << timer.elapsedTime() * 1e6 << " us\n";
-    std::cout << (cycles == EXPECTED_CYCLES ? "SMOKE TEST PASS\n" : "SMOKE TEST FAIL\n");
-    return cycles == EXPECTED_CYCLES ? 0 : 1;
+    std::cout << "Sample 0: got class " << cls << " distance " << dist << " cycles " << cycles
+              << ", expected class " << s0.pred << " distance " << s0.hamming << "\n";
+    bool ok = cls == s0.pred && dist == s0.hamming && cycles == EXPECTED_CYCLES;
+    std::cout << (ok ? "MODEL LOAD PASS\n" : "MODEL LOAD FAIL\n");
+    return ok ? 0 : 1;
   } catch (const std::exception &e) {
     std::cerr << "Error: " << e.what() << "\n";
     return 1;
