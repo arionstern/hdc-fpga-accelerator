@@ -150,21 +150,50 @@ int main() {
     load_timer.stop();
     std::cout << "Model loaded in " << load_timer.elapsedTime() * 1e3 << " ms\n";
 
-    // check with sample 0: real levels, compare with the C++ answer
-    std::vector<std::uint32_t> lv(s0.levels, s0.levels + FEATURES);
-    board.write(lv.data(), FEATURE_BASE, FEATURES);
-    board.writeWord(GO, 1);
-    std::uint32_t status;
-    while (((status = board.readWord(STATUS)) & 0x1) == 0) {
+    // piece 3: run every sample, check against the C++, and time it
+    std::size_t matches = 0, correct = 0, shown = 0;
+    double total_s = 0, compute_s = 0;  // per-sample: levels + GO + poll, and GO + poll only
+    std::vector<std::uint32_t> lv(FEATURES);
+    for (std::size_t i = 0; i < data.samples.size(); i++) {
+      const Sample &s = data.samples[i];
+      lv.assign(s.levels, s.levels + FEATURES);  // bytes -> 32-bit words
+
+      Timer total, compute;
+      total.start();
+      board.write(lv.data(), FEATURE_BASE, FEATURES);
+      compute.start();
+      board.writeWord(GO, 1);
+      std::uint32_t status;
+      while (((status = board.readWord(STATUS)) & 0x1) == 0) {
+      }
+      compute.stop();
+      total.stop();
+      total_s += total.elapsedTime();
+      compute_s += compute.elapsedTime();
+
+      std::uint32_t cls = (status >> 8) & 0x1F;      // STATUS[12:8]
+      std::uint32_t dist = (status >> 16) & 0x3FFF;  // STATUS[29:16]
+      std::uint32_t cycles = board.readWord(CYCLE_COUNT);
+      if (cls == s.pred && dist == s.hamming && cycles == EXPECTED_CYCLES) {
+        matches++;
+      } else if (shown++ < 10) {  // print the first few mismatches only
+        std::cout << "Sample " << i << ": got class " << cls << " distance " << dist
+                  << " cycles " << cycles << ", expected class " << s.pred << " distance "
+                  << s.hamming << "\n";
+      }
+      if (cls == s.label) correct++;
     }
-    std::uint32_t cls = (status >> 8) & 0x1F;      // STATUS[12:8]
-    std::uint32_t dist = (status >> 16) & 0x3FFF;  // STATUS[29:16]
-    std::uint32_t cycles = board.readWord(CYCLE_COUNT);
-    std::cout << "Sample 0: got class " << cls << " distance " << dist << " cycles " << cycles
-              << ", expected class " << s0.pred << " distance " << s0.hamming << "\n";
-    bool ok = cls == s0.pred && dist == s0.hamming && cycles == EXPECTED_CYCLES;
-    std::cout << (ok ? "MODEL LOAD PASS\n" : "MODEL LOAD FAIL\n");
-    return ok ? 0 : 1;
+
+    const double n = static_cast<double>(data.samples.size());
+    const double arm_ms = 15.4;  // C++ baseline on the Cortex-A53 (sw/results/d8192)
+    std::cout << "Matches C++: " << matches << " of " << data.samples.size() << "\n";
+    std::cout << "Accuracy: " << 100.0 * correct / n << " %\n";
+    std::cout << "Avg per sample, levels + GO + poll: " << total_s / n * 1e6 << " us (speedup "
+              << arm_ms / (total_s / n * 1e3) << "x)\n";
+    std::cout << "Avg per sample, GO + poll only:      " << compute_s / n * 1e6 << " us (speedup "
+              << arm_ms / (compute_s / n * 1e3) << "x)\n";
+    std::cout << (matches == data.samples.size() ? "BOARD TEST PASS\n" : "BOARD TEST FAIL\n");
+    return matches == data.samples.size() ? 0 : 1;
   } catch (const std::exception &e) {
     std::cerr << "Error: " << e.what() << "\n";
     return 1;
