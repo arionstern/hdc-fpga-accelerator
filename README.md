@@ -91,14 +91,32 @@ Results are unchanged.
 
 ## Results
 
-| Config            | Test accuracy | Avg inference time (Cortex-A53) |
-|-------------------|---------------|---------------------------------|
-| D=8192, L=10      | 87.17%        | 15.4 ms/sample                  |
-| D=8192, L=10, r=3 | 88.45%        | 15.4 ms/sample                  |
+### Arm baseline (C++, Cortex-A53)
+
+| Config            | Test accuracy | Avg inference time |
+|-------------------|---------------|--------------------|
+| D=8192, L=10      | 87.17%        | 15.4 ms/sample     |
+| D=8192, L=10, r=3 | 88.45%        | 15.4 ms/sample     |
 
 Inference time covers encode + Hamming search only, averaged over all 1,559
 test samples. With `-r 3`, hdc's retraining loop never applies the last round
 of corrections, so it effectively retrains twice.
+
+### FPGA accelerator (KV260, D=8192, L=10)
+
+| Measure                                      | Result             | Speedup vs. Arm |
+|----------------------------------------------|--------------------|-----------------|
+| Agreement with the C++ model                 | 1,559 / 1,559 (class and distance) | |
+| Test accuracy                                | 87.17%             |                 |
+| Per sample, total (617 level writes + GO + done) | 166.6 µs       | **92×**         |
+| Per sample, hardware only (GO → done)        | 104.4 µs (10,384 cycles) | **147×**  |
+| Model load (once)                            | 21.4 ms            |                 |
+
+Measured on the board by `sw/fpga/main.cpp` (log:
+`sw/results/fpga_d8192/run.log`). The total time is the end-to-end cost per
+classification; the difference from hardware-only (about 62 µs) is the Arm
+writing the 617 levels one register at a time. Simulation (`tb/tb_hdc_top.sv`)
+also matches the C++ on all 1,559 samples at 10,384 cycles each.
 
 ## Status
 
