@@ -47,3 +47,6 @@ tb/work/
 work/
 transcript
 *.wlf
+
+**/ip_repo/edit_*/
+*.pb
