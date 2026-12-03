@@ -53,3 +53,4 @@ transcript
 
 sw/fpga/build/
 sw/fpga/hdc_fpga
+sw/fpga/hdc_fpga_job
