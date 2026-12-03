@@ -26,7 +26,7 @@ check the design against this document. Source: Lathan's design notes
 | `clk`, `rst`   | in  | 1     | clock, synchronous active-high reset               |
 | `go`           | in  | 1     | start one sample (**one-cycle pulse**)             |
 | `load_en`      | in  | 1     | write `load_data` into the memory picked by `load_sel` |
-| `load_sel`     | in  | 2     | which memory to write (see memory map)             |
+| `load_sel`     | in  | 2     | which memory to write (see load port table below)             |
 | `load_addr`    | in  | 14    | write address                                      |
 | `load_data`    | in  | 512   | write data                                         |
 | `busy`         | out | 1     | a sample is in progress                            |
@@ -35,7 +35,7 @@ check the design against this document. Source: Lathan's design notes
 | `distance_out` | out | 14    | Hamming distance of the winning class              |
 | `cycle_count`  | out | 32    | cycles from `go` to `done` for the last sample     |
 
-### Memory map
+### Load port (`load_sel`)
 
 | `load_sel` | Memory                              | Depth          | Address           | Data                 |
 |------------|-------------------------------------|----------------|-------------------|----------------------|
@@ -75,6 +75,57 @@ All memories have a **1-cycle read latency** and are not cleared by reset.
 - **Never load any memory while `busy` is 1.** The controller re-reads all
   617 features on each of the 16 chunk passes, so writing during a sample
   corrupts it. Load only before the first `go` or while in DONE.
+
+## Software memory map (`user_app`)
+
+`user_app` connects the lab's memory-map bus to `hdc_top`. All addresses are
+**18-bit word addresses** (no byte offsets), and data is 32 bits.
+
+| Address              | Name        | Access | Meaning |
+|----------------------|-------------|--------|---------|
+| `0x00000` + f        | FEATURE[f]  | W      | level index of feature f (f = 0..616) in bits [3:0]; written straight into the feature buffer |
+| `0x01000` + j        | STAGE[j]    | W      | 32-bit lane j (j = 0..15) of the 512-bit staging word: bits `[32*j +: 32]` |
+| `0x02000`            | LOAD_SEL    | W      | memory to load: 1 = Item (ID), 2 = Continuous Item (level), 3 = Associative (class) |
+| `0x02001`            | LOAD_ADDR   | W      | starting word address `{index, c}` for the next commit |
+| `0x02002`            | LOAD_COMMIT | W      | write the staging word to `LOAD_SEL` memory at `LOAD_ADDR`, then `LOAD_ADDR += 1` |
+| `0x3FFFD`            | GO          | W      | write 1 to bit 0: one-cycle `go` pulse |
+| `0x3FFFE`            | CYCLE_COUNT | R      | cycles from `go` to `done` for the last sample (10,384) |
+| `0x3FFFF`            | STATUS      | R      | see below |
+
+**STATUS bits**
+
+| Bits    | Field    | Meaning |
+|---------|----------|---------|
+| 0       | done     | sample finished (masked to 0 in the cycle right after GO) |
+| 1       | busy     | sample in progress |
+| 12:8    | class    | predicted class, 0..25 |
+| 29:16   | distance | Hamming distance of the winning class |
+
+**Read latency:** 1 cycle (registered on `rd_en`, matching the lab's `memory_map`).
+
+### Driver sequence
+
+```
+once, for each memory (ID = 1, level = 2, class = 3):
+    write LOAD_SEL  = memory number
+    write LOAD_ADDR = 0
+    for each vector index i, for each chunk c = 0..15:
+        for j = 0..15: write STAGE[j] = bits [c*512 + 32*j +: 32] of vector i
+        write LOAD_COMMIT
+    (LOAD_ADDR auto-increments, so chunks land at {i, c} in order)
+
+per sample:
+    for f = 0..616: write FEATURE[f] = level index
+    write GO = 1
+    read STATUS until bit 0 = 1
+    class = STATUS[12:8], distance = STATUS[29:16]
+    (optional) read CYCLE_COUNT
+```
+
+Loading all three model memories takes 177,622 writes (once per run). Each
+sample takes 617 feature writes, one GO write, and the STATUS polls.
+Simulated through these ports, all 1,559 samples match the C++ model at
+10,384 cycles each (`tb_mmap.sv`).
 
 ## Processing order (`hdc_control`)
 

@@ -47,3 +47,9 @@ tb/work/
 work/
 transcript
 *.wlf
+
+**/ip_repo/edit_*/
+*.pb
+
+sw/fpga/build/
+sw/fpga/hdc_fpga

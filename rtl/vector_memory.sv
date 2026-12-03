@@ -16,13 +16,26 @@ module vector_memory
 );
 
     // memory array 
-    (* ram_style = RAM_STYLE *) logic [WIDTH-1:0] memory [DEPTH];
-
-    // process 1: write and read memory
-    always_ff @(posedge clk) begin
-        if (w_en) begin
-            memory[w_addr] <= w_data;
+        // ram_style must be a literal string in Vivado, so select it with generate-if
+    generate
+        if (RAM_STYLE == "ultra") begin : g_uram
+            (* ram_style = "ultra" *) logic [WIDTH-1:0] memory [0:DEPTH-1];
+            always_ff @(posedge clk) begin
+                if (w_en) memory[w_addr] <= w_data;
+                r_data <= memory[r_addr];
+            end
+        end else if (RAM_STYLE == "distributed") begin : g_lutram
+            (* ram_style = "distributed" *) logic [WIDTH-1:0] memory [0:DEPTH-1];
+            always_ff @(posedge clk) begin
+                if (w_en) memory[w_addr] <= w_data;
+                r_data <= memory[r_addr];
+            end
+        end else begin : g_bram
+            (* ram_style = "block" *) logic [WIDTH-1:0] memory [0:DEPTH-1];
+            always_ff @(posedge clk) begin
+                if (w_en) memory[w_addr] <= w_data;
+                r_data <= memory[r_addr];
+            end
         end
-        r_data <= memory[r_addr];
-    end
+    endgenerate
 endmodule
