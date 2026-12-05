@@ -4,8 +4,8 @@
 import uvm_pkg::*;
 import hdc_pkg::*;
 
-// 1. interface: the DUT's ports except clk/rst
-interface ham_if (input logic clk);
+// 1. interface: the DUT's ports (clk/rst come in from the top module)
+interface ham_if (input logic clk, input logic rst);
   logic               valid_in;
   logic [W-1:0]       sample_chunk;
   logic [W-1:0]       class_chunk;            
@@ -277,3 +277,66 @@ class ham_env extends uvm_env;
     agt.mon.out_ap.connect(sb.out_imp);   // results -> comparison
   endfunction
 endclass
+
+// 10. test: builds the env and runs the sequence
+class ham_test extends uvm_test;
+  `uvm_component_utils(ham_test)
+
+  ham_env        env;
+  virtual ham_if vif;
+
+  function new(string name, uvm_component parent);
+    super.new(name, parent);
+  endfunction
+
+  function void build_phase(uvm_phase phase);
+    super.build_phase(phase);
+    env = ham_env::type_id::create("env", this);
+    if (!uvm_config_db#(virtual ham_if)::get(this, "", "vif", vif))
+      `uvm_fatal("TEST", "no virtual interface in config_db")
+  endfunction
+
+  task run_phase(uvm_phase phase);
+    ham_seq seq;
+    phase.raise_objection(this);           // keep the simulation running
+    seq = ham_seq::type_id::create("seq");
+    wait (vif.rst === 1'b0);               // inputs during reset would be lost
+    @(posedge vif.clk);
+    seq.start(env.agt.sqr);                // returns after the last item is driven
+    repeat (10) @(posedge vif.clk);        // let the last results leave the pipeline (latency 3)
+    phase.drop_objection(this);            // no objections left: run_phase ends
+  endtask
+endclass
+
+// 11. top module: clock, reset, interface, DUT, start UVM
+module tb_uvm_hamming;
+  logic clk = 0;
+  logic rst = 1;
+  always #5 clk = ~clk;
+
+  ham_if hif (clk, rst);
+
+  hamming_unit dut (
+      .clk             (clk),
+      .rst             (rst),
+      .valid_in        (hif.valid_in),
+      .sample_chunk    (hif.sample_chunk),
+      .class_chunk     (hif.class_chunk),
+      .class_index_in  (hif.class_index_in),
+      .last_in         (hif.last_in),
+      .valid_out       (hif.valid_out),
+      .distance        (hif.distance),
+      .class_index_out (hif.class_index_out),
+      .last_out        (hif.last_out)
+  );
+
+  initial begin
+    repeat (3) @(posedge clk);
+    rst <= 0;
+  end
+
+  initial begin
+    uvm_config_db#(virtual ham_if)::set(null, "*", "vif", hif);  // every component can get it
+    run_test("ham_test");
+  end
+endmodule
