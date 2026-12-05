@@ -1,0 +1,628 @@
+\documentclass[conference]{IEEEtran}
+\IEEEoverridecommandlockouts
+% The preceding line is only needed to identify funding in the first footnote. If that is unneeded, please comment it out.
+\usepackage{cite}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{algorithmic}
+\usepackage{graphicx}
+\graphicspath{{figures/}}
+\usepackage{textcomp}
+\usepackage{xcolor}
+\def\BibTeX{{\rm B\kern-.05em{\sc i\kern-.025em b}\kern-.08em
+    T\kern-.1667em\lower.7ex\hbox{E}\kern-.125emX}}
+\begin{document}
+
+\title{FPGA Acceleration of Binary Hyperdimensional Computing Inference for Speech Recognition
+\thanks{Final project for EEL~4720/5721 Reconfigurable Computing,
+Prof.~Rickard Ewetz, University of Florida, Fall 2026.}}
+
+\author{\IEEEauthorblockN{Lathan Price}
+\IEEEauthorblockA{\textit{Dept. of Electrical and Computer Engineering} \\
+\textit{University of Florida}\\
+Gainesville, Florida \\
+lathan.price@ufl.edu}
+\and
+\IEEEauthorblockN{Arion Stern}
+\IEEEauthorblockA{\textit{Dept. of Electrical and Computer Engineering} \\
+\textit{University of Florida}\\
+Gainesville, Florida \\
+arionstern@ufl.edu}
+}
+
+\maketitle
+
+\begin{abstract}
+Hyperdimensional computing (HDC) is a brain-inspired classification paradigm that represents data as
+high-dimensional binary vectors and replaces arithmetic-heavy inference with bitwise operations,
+making it a natural fit for reconfigurable hardware. This paper presents an FPGA accelerator for binary
+HDC inference on the ISOLET spoken-letter dataset, implementing the VoiceHD model ($D = 8192$, 617
+features, 10 levels, 26 classes) on an AMD Kria KV260. The design streams 512-bit hypervector chunks
+through a pipelined encoder, a 512-lane majority bundler, a three-stage popcount Hamming unit, and an
+argmin search, storing item memories in UltraRAM and block RAM. Software on the ARM Cortex-A53
+communicates with the accelerator through an AXI4-Lite memory map. The hardware matches the C++
+reference bit-exactly on all 1{,}559 test samples (87.17\% accuracy) and completes each inference in
+10{,}384 cycles (104.4~$\mu$s at 100~MHz), a $147\times$ compute speedup and $92\times$
+end-to-end speedup over the ARM software baseline. The accelerator uses 5.1\% of LUTs, 37.5\% of
+UltraRAM, and no DSP blocks, and meets timing with 4.1~ns of slack. We further analyze the
+performance bottlenecks, power and energy efficiency, and scalability of the design.
+\end{abstract}
+
+\begin{IEEEkeywords}
+hyperdimensional computing, FPGA, hardware acceleration, speech recognition
+\end{IEEEkeywords}
+
+\newcommand{\TODO}[1]{\textcolor{red}{[TODO: #1]}}
+
+% ---------------------------------------------------------------------
+\section{Introduction}
+% ---------------------------------------------------------------------
+
+Classification at the edge must be fast and energy efficient, which is
+difficult for models built on dense floating-point arithmetic.
+Hyperdimensional computing (HDC) offers an alternative: data are encoded
+as very wide binary vectors (hypervectors), and training and inference
+reduce to bitwise XOR, population count, and majority
+operations~\cite{kanerva2009}. VoiceHD applied this approach to spoken
+letter recognition on the ISOLET dataset and showed accuracy competitive
+with conventional classifiers at a fraction of the
+computation~\cite{voicehd}.
+
+These operations are cheap individually but act on thousands of bits per
+vector. On a general-purpose processor, an 8192-bit hypervector must be
+processed 64 bits at a time, and our software baseline on the KV260's ARM
+Cortex-A53 requires 15.4~ms per inference. FPGAs, in contrast, can
+evaluate hundreds of bit lanes per clock cycle.
+
+This work presents an FPGA accelerator for binary HDC inference that
+implements the VoiceHD model on an AMD Kria KV260~\cite{kv260} and reproduces the
+software reference bit for bit. The main contributions are:
+\begin{itemize}
+  \item A pipelined inference datapath that processes 512 hypervector
+        bits per cycle, with item memory stored in UltraRAM.
+  \item Bit-exact verification against the C++ reference on all
+        1{,}559 ISOLET test samples, in simulation and on hardware.
+  \item A $147\times$ compute and $92\times$ end-to-end speedup over the
+        embedded ARM baseline.
+  \item A performance, resource, power, and scalability analysis that
+        identifies host I/O as the end-to-end bottleneck.
+        \TODO{(L) add a bullet for level packing / W=1024 if they land}
+\end{itemize}
+
+Section~\ref{sec:bg} reviews HDC and the VoiceHD model.
+Section~\ref{sec:impl} describes the hardware, and
+Section~\ref{sec:verif} its verification. Sections~\ref{sec:results}
+and~\ref{sec:analysis} present experimental results and performance
+analysis, Section~\ref{sec:challenges} discusses implementation
+challenges, and Section~\ref{sec:concl} concludes.
+
+% ---------------------------------------------------------------------
+\section{Background}\label{sec:bg}
+% ---------------------------------------------------------------------
+
+\subsection{Binary Hyperdimensional Computing}
+HDC represents every object as a hypervector, here a binary vector of
+dimension $D$ in the thousands~\cite{kanerva2009}. Independently chosen
+random hypervectors are nearly orthogonal: any two differ in about $D/2$
+bits, so a large number of symbols can be assigned distinct item vectors
+that do not interfere. Three operations build and compare representations.
+\emph{Binding}, a bitwise XOR, combines two hypervectors into one that is
+dissimilar to both, and is used to attach a value to a feature.
+\emph{Bundling}, a bitwise majority vote over many hypervectors, produces a
+vector similar to all of its inputs and is used to summarize a set.
+\emph{Similarity} is measured by Hamming distance, the number of differing
+bits. Because information is spread over all $D$ bits, these
+representations tolerate noise and bit errors, and every operation is
+independent per bit, which suits wide parallel hardware.
+
+\subsection{The VoiceHD Model}
+Each ISOLET~\cite{isolet} sample has 617 real-valued features. Inference proceeds in
+three steps:
+\begin{enumerate}
+  \item \emph{Quantize}: each feature $x_f$ is mapped to one of $L=10$
+        levels $q_f$.
+  \item \emph{Encode}: each feature's identity vector is bound to its level
+        vector, and the 617 results are bundled by majority vote,
+        \begin{equation}
+          S = \operatorname{maj}_{f=0}^{616}\left(\mathit{ID}_f \oplus
+              \mathit{LVL}_{q_f}\right).
+          \label{eq:encode}
+        \end{equation}
+  \item \emph{Classify}: the sample vector $S$ is compared to each of the
+        26 class vectors $C_k$, and the class with the smallest Hamming
+        distance is selected,
+        \begin{equation}
+          \hat{k} = \arg\min_{k}\ \operatorname{popcount}(S \oplus C_k).
+          \label{eq:classify}
+        \end{equation}
+\end{enumerate}
+We use $D=8192$. Ties in the majority are resolved toward 0 and ties in
+the argmin toward the lowest class index, matching the reference.
+
+\subsection{Software Baseline}
+We use the open-source C++ VoiceHD implementation from the Zeldax64/hdc
+library~\cite{zeldax} as both the performance baseline and the golden
+reference. The model uses $D=8192$, $L=10$, and no retraining; it trains on
+the 6{,}238 ISOLET training samples and reaches 87.17\% accuracy on the
+1{,}559 test samples. The library is included unmodified as a git submodule,
+and our changes are kept as two patches. The first makes it build for the
+KV260's Cortex-A53: the library's bit-manipulation code assumed an x86 CPU
+(AVX2/BMI intrinsics and compiler flags), so these paths are compiled only
+when the target supports them, leaving the portable C++ paths on ARM with
+identical results. The second patch adds \texttt{std::chrono} timing around
+the encode and Hamming-search steps of each test sample, and a golden-output
+dump: for every test sample, the 617 quantized level indices, the predicted
+class, the winning Hamming distance, and the encoded query vector.
+
+The program was cross-compiled on the course headnode with the AMD
+embedded SDK (GCC~13.4, release build) and run on a KV260 through the
+cluster's job scheduler. Because the scheduler sends only one executable to
+the board and returns only its standard output, we bundled the program and
+the dataset into a single self-extracting executable that writes the result
+files to standard output, where a script splits them back into separate
+files. One run trains, saves the model (item, level, and class memories as
+hex files), runs inference on all test samples, and writes the golden dump,
+so the model loaded into the accelerator and the expected outputs always
+come from the same run. Averaged over all 1{,}559 samples, software
+inference takes 15.4~ms per sample on the Cortex-A53, which is the baseline
+for all speedups in this paper.
+
+% ---------------------------------------------------------------------
+\section{Hardware Implementation}\label{sec:impl}
+% ---------------------------------------------------------------------
+
+\subsection{Architecture Overview}
+Fig.~\ref{fig:block} shows the accelerator. Because 8192-bit operations
+are impractical in a single cycle, each hypervector is split into 16
+chunks of $W=512$ bits and the datapath processes one chunk per cycle.
+The ARM performs quantization in software and writes the 617 level
+indices to the accelerator. The accelerator then encodes the sample
+\eqref{eq:encode} and classifies it \eqref{eq:classify}.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{block_diagram}
+\caption{Accelerator block diagram.}
+\label{fig:block}
+\end{figure*}
+
+\subsection{Memory Organization}
+Table~\ref{tab:mem} lists the on-chip memories. The identity item
+memory is the largest structure at 5.05~Mb and is mapped to UltraRAM;
+level and class vectors use block RAM, and the per-sample level indices
+use distributed (LUT) RAM. Chunk $c$ of vector $i$ is stored at address
+$16i + c$, so a single counter supplies the chunk index for every memory.
+
+\begin{table}[t]
+\caption{On-Chip Memories}
+\label{tab:mem}
+\centering
+\begin{tabular}{|l|c|c|l|}
+\hline
+\textbf{Memory} & \textbf{Words} & \textbf{Width} & \textbf{Resource} \\
+\hline
+Identity ($\mathit{ID}$)  & $617\times16$ & 512 & 24 URAM \\
+Level ($\mathit{LVL}$)    & $10\times16$  & 512 & 7.5 BRAM36 \\
+Class ($C$)               & $26\times16$  & 512 & 7.5 BRAM36 \\
+Feature levels ($q$)      & 617           & 4   & 80 LUTRAM \\
+\hline
+\end{tabular}
+\end{table}
+
+\subsection{Encoding and Bundling}
+During encoding the controller iterates over features $f$ and chunks $c$.
+It reads $q_f$, then $\mathit{ID}_f[c]$ and $\mathit{LVL}_{q_f}[c]$, and
+the bundler adds the 512 XORed bits into 512 parallel counters. To make
+the majority test free, each 10-bit counter is preloaded with 203, so a
+count of more than 308 of the 617 votes sets the counter's most
+significant bit (because $203 + 309 = 512$). The sample chunk is read
+directly from the 512 MSBs, and no comparators are needed.
+\TODO{(L) note the hold register that captures the encoded chunk, and how
+encoding of all 16 chunks is ordered (feature-major vs chunk-major).}
+
+\subsection{Hamming Distance and Argmin}
+The Hamming unit XORs a sample chunk with a class chunk and counts the
+ones in a three-stage pipeline: 64-bit popcounts, pairwise sums, and a
+final sum. A distance accumulator adds the 16 chunk counts for each class.
+After the last class, a search over the 26 stored distances selects the
+minimum with a strict less-than comparison, so ties go to the lowest
+class index.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{pipelines}
+\caption{Encode and classify pipelines.}
+\label{fig:pipe}
+\end{figure*}
+
+\subsection{Control and Cycle Budget}
+\TODO{(L) FSM states (IDLE, CLEAR, ENCODE, DRAIN, CAPTURE, CLASSIFY,
+WAIT\_RESULT, DONE) and what each does.} One inference takes
+\begin{equation}
+  \underbrace{617\times16}_{\text{encode}}
+  + \underbrace{26\times16}_{\text{classify}}
+  + \underbrace{96}_{\text{fill/drain + search}}
+  = 10{,}384\ \text{cycles},
+\end{equation}
+or 103.8~$\mu$s at 100~MHz. Encoding is 95\% of the total.
+\TODO{(L) split the 96 cycles: pipeline fill/drain vs the 27-step argmin.}
+
+\subsection{System Integration}
+The accelerator is packaged as a Vivado IP and connected to the Zynq
+UltraScale+ processing system through the HPM0 FPD AXI port and an AXI
+SmartConnect, with a 1~MB aperture at \texttt{0xA0000000}. An AXI4-Lite
+slave (adapted from the EEL~4720/5721 Lab~4 template) converts bus
+transactions into a 32-bit, word-addressed memory map. Table~\ref{tab:mmap}
+summarizes that memory map. Wide 512-bit model vectors are written as 16
+32-bit lanes into a staging register and committed with one write, which
+auto-increments the target address. The whole design runs from the
+100~MHz PL0 clock.
+
+\begin{table}[t]
+\caption{Software Memory Map (Word Addresses)}
+\label{tab:mmap}
+\centering
+\begin{tabular}{|l|l|}
+\hline
+\textbf{Address} & \textbf{Function} \\
+\hline
+\texttt{0x00000}+$f$ & Level index $q_f$ ($f<617$) \\
+\texttt{0x01000}+$j$ & Staging lane $j$ of 512-bit word ($j<16$) \\
+\texttt{0x02000} & Load select (ID / level / class) \\
+\texttt{0x02001} & Load address \\
+\texttt{0x02002} & Commit staged word, increment address \\
+\texttt{0x3FFFD} & GO \\
+\texttt{0x3FFFE} & Cycle count of last run \\
+\texttt{0x3FFFF} & STATUS: done[0], busy[1], \\
+                 & class[12:8], distance[29:16] \\
+\hline
+\end{tabular}
+\end{table}
+
+\subsection{Software Driver}
+The driver is a C++ program on the Cortex-A53 built on the lab framework's
+\texttt{Board} and \texttt{Timer} classes. \texttt{Board} programs the
+bitstream at startup and maps the accelerator's registers into the
+process's address space, so each register access is a single 32-bit load
+or store. As with the baseline, the cluster delivers only one executable,
+so a script converts the model and the golden dump into a 1.65~MB binary
+blob and appends it to the driver, which reads it back from its own file at
+startup. The model is stored pre-split into 32-bit lanes in the order the
+staging register expects, so no bit manipulation is needed on the ARM.
+
+The driver first loads the three model memories (167{,}168 words through
+the staging register and commit, 21.4~ms, once). For each sample it then
+writes the 617 level indices, writes GO, polls STATUS until the done bit is
+set, and reads the class and distance from STATUS and the cycle count from
+its own register. Every result is compared with the golden dump. The
+driver polls the done bit rather than waiting for STATUS to become nonzero,
+because STATUS also holds the busy bit and the previous result.
+
+% ---------------------------------------------------------------------
+\section{Verification}\label{sec:verif}
+% ---------------------------------------------------------------------
+
+All testbenches are self-checking SystemVerilog and compute their expected
+results independently of the RTL, either from the operation's definition
+or from the C++ golden dump, so a misunderstanding in the design cannot be
+copied into its checker. All testbenches pass in both Questa and Cadence
+Xcelium; functional and code coverage were collected in Xcelium and
+analyzed in Cadence IMC.
+
+\subsection{Unit-Level Testbenches}
+Table~\ref{tab:tb} summarizes the unit testbenches.
+\emph{tb\_hamming\_unit} checks the chunk distance against
+$\operatorname{popcount}(S \oplus C)$ for identical chunks (distance 0),
+fully different chunks (512, the widest value), a single differing bit at
+each of the 512 positions, 1{,}000 random pairs back to back, and random
+idle gaps. A queue of expected results makes the check independent of
+pipeline depth, and two concurrent assertions require \texttt{valid\_out}
+exactly three cycles after each input and only then.
+\emph{tb\_distance\_argmin} streams 416 tagged chunk distances per sample
+and compares the result with its own running totals: a planted winner, a
+tie between classes 3 and 12 (the lower must win), winners at classes 0
+and 25, 2{,}000 random samples, idle gaps, and a sample aborted by
+\texttt{clear}. Assertions check that the result appears 27 cycles after the
+last input. \emph{tb\_bundler} checks the majority threshold directly, with
+one bit receiving exactly 308 votes (output 0) and another 309 (output 1),
+checks that \texttt{clear} discards earlier votes, and compares every
+encoded chunk of real samples with the matching bits of the C++ query vector
+from the dump. Key checks were also confirmed to fail on deliberately
+injected bugs: a forced wrong distance in the Hamming unit and a skipped
+\texttt{clear} in the argmin, which produced the predicted mismatches.
+
+\begin{table}[t]
+\caption{Testbench Summary}
+\label{tab:tb}
+\centering
+\begin{tabular}{|l|l|r|}
+\hline
+\textbf{Testbench} & \textbf{Reference} & \textbf{Checks passed} \\
+\hline
+tb\_hamming\_unit   & popcount definition  & 1{,}569 \\
+tb\_distance\_argmin & running totals       & 2{,}025 samples \\
+tb\_bundler          & threshold + C++ query & 83 chunks \\
+tb\_hdc\_top         & C++ golden dump      & 1{,}559 samples \\
+\hline
+\end{tabular}
+\end{table}
+
+\subsection{System-Level Simulation}
+\emph{tb\_hdc\_top} drives the accelerator exactly as software would
+through its load port. It reads the three model files with
+\texttt{\$readmemh}, writes every 512-bit chunk to its memory, and then, for
+each line of the golden dump, writes the sample's 617 levels, pulses GO,
+waits for done, and checks the class, the Hamming distance, and a cycle
+count of exactly 10{,}384. Six concurrent assertions enforce the protocol:
+GO is a one-cycle pulse and is issued only when the accelerator is idle, no
+memory is written while busy, the outputs hold steady and contain no unknown
+bits while done, and done arrives within 10{,}394 cycles of GO. All 1{,}559
+samples matched with no assertion failures.
+Functional coverage records which classes were predicted, which true
+letters were presented, whether the reference was right or wrong (crossed
+with class), the spread of winning distances, which of the 10 level vectors
+the encoder used, and whether a sample started from the idle or the done
+state; cover properties confirm reloading and back-to-back starts.
+The full 1{,}559-sample run takes 3 minutes 50 seconds in Xcelium, compared
+with about 35 minutes in Questa.
+
+\textbf{Coverage.} Table~\ref{tab:cov} summarizes the Xcelium results.
+All six assertions passed and all three cover properties were hit.
+The covergroups reached 96.3\% (126 of 132 bins), and every level vector
+was used. The six missed bins are situations that never occur in the
+ISOLET test set, not gaps in the testbench: no winning distance fell between
+2{,}200 and 2{,}399, and the reference never wrongly predicted H, S, Y, or Z
+(Fig.~\ref{fig:cov}). Code coverage of the full design is 98.9\%.
+Every block, expression, and FSM state and transition was covered; the
+remaining misses are toggle coverage on bits that cannot change in normal
+operation. The 32-bit cycle counter never exceeds 10{,}384, so bits 14--31
+stay zero; a 2-bit drain counter only counts to one; and reset is applied
+only once.
+
+\begin{table}[t]
+\caption{Xcelium Coverage (Design Under Test)}
+\label{tab:cov}
+\centering
+\begin{tabular}{|l|r|r|}
+\hline
+\textbf{Testbench} & \textbf{Code} & \textbf{Functional} \\
+\hline
+tb\_hamming\_unit    & 99.9\% & 100\% \\
+tb\_distance\_argmin & 99.1\% & 100\% \\
+tb\_bundler          & 99.9\% & --- \\
+tb\_hdc\_top         & 98.9\% & 96.3\%\textsuperscript{a} \\
+\hline
+\multicolumn{3}{l}{\footnotesize \textsuperscript{a}Covergroup bins;
+assertions and cover properties 100\%.}
+\end{tabular}
+\end{table}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{coverage_imc}
+\caption{IMC view of the class $\times$ correctness cross: the four missed
+bins are classes the reference never predicted wrongly.}
+\label{fig:cov}
+\end{figure*}
+
+Fig.~\ref{fig:wave} shows sample 2 in SimVision: the testbench
+writes the 617 levels (\texttt{load\_en}), pulses GO, and the controller
+steps through the 16 encode passes and the class search; when
+\texttt{done} rises, the class, distance, and cycle count (10{,}384)
+equal the C++ prediction and distance from the dump. This sample is a
+spoken B that the model classifies as E, and the hardware reproduces the
+same wrong answer, as bit-exact agreement requires.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{waveform}
+\caption{Xcelium/SimVision waveform of sample 2 (true letter B,
+\texttt{label}~=~1). At the cursor (\texttt{done}), \texttt{class\_out}~=~4
+(E) and \texttt{distance\_out}~=~1{,}574 match the golden-dump values
+\texttt{pred} and \texttt{hamming}, including the misclassification. The testbench loads the next sample's expected values one
+clock after \texttt{done}.}
+\label{fig:wave}
+\end{figure*}
+
+\subsection{On-Board Validation}
+On the KV260, a smoke test first ran one sample with an empty model and
+confirmed that the registers respond and that the run takes exactly
+10{,}384 cycles. The driver then loaded the model, verified sample 0, and
+ran all 1{,}559 samples. Every predicted class and Hamming distance matched
+the C++ reference and every run took 10{,}384 cycles, giving the same
+87.17\% accuracy. The log reports \texttt{Matches C++: 1559 of 1559} and
+\texttt{BOARD TEST PASS}.
+
+% ---------------------------------------------------------------------
+\section{Experimental Results}\label{sec:results}
+% ---------------------------------------------------------------------
+
+\subsection{Setup}
+The accelerator runs on an AMD Kria KV260 (XCK26 Zynq UltraScale+ MPSoC)
+with the programmable logic clocked at 100~MHz, built with Vivado 2025.2.1.
+Both the software baseline and the driver run on the board's ARM
+Cortex-A53 under Linux and were submitted through the course's KV260
+cluster. Software latency is the average over all 1{,}559 test samples of
+the encode and search time measured with \texttt{std::chrono}. FPGA
+latencies are averages over the same samples measured with the lab
+\texttt{Timer} class: \emph{compute} covers GO through the done bit,
+including status polling, and \emph{end-to-end} additionally includes
+writing the sample's 617 level indices. Loading the model is a one-time
+cost and is reported separately.
+
+\subsection{Accuracy and Correctness}
+The accelerator matched the software reference's predicted class and
+Hamming distance on all 1{,}559 test samples, giving an accuracy of
+87.17\%, identical to the software.
+
+\subsection{Performance}
+Table~\ref{tab:perf} compares per-sample latency. \emph{Compute} is the
+time from GO to DONE, and \emph{end-to-end} adds writing the 617 level
+indices. The measured compute time agrees with the simulated cycle
+count (10{,}384 cycles = 103.8~$\mu$s) to within polling overhead.
+Loading the model is a one-time cost of 21.4~ms.
+
+\begin{table}[t]
+\caption{Per-Sample Inference Latency}
+\label{tab:perf}
+\centering
+\begin{tabular}{|l|r|r|}
+\hline
+\textbf{Implementation} & \textbf{Latency} & \textbf{Speedup} \\
+\hline
+ARM Cortex-A53 (C++)       & 15.4 ms        & $1\times$ \\
+FPGA, compute only          & 104.4 $\mu$s   & $147\times$ \\
+FPGA, end-to-end            & 166.6 $\mu$s   & $92\times$ \\
+\TODO{FPGA, packed levels}  & \TODO{}        & \TODO{} \\
+\hline
+\end{tabular}
+\end{table}
+
+% ---------------------------------------------------------------------
+\section{Performance Analysis}\label{sec:analysis}
+% ---------------------------------------------------------------------
+
+\subsection{Latency Breakdown}
+Of the 166.6~$\mu$s end-to-end time, 62.2~$\mu$s (37\%) is spent writing
+level indices: 617 AXI4-Lite writes at roughly 100~ns each. Inside the
+accelerator, encoding accounts for 95\% of cycles. These are the two
+targets for further speedup: reducing host I/O and widening the
+encode datapath.
+\TODO{(L/A) level-packing results: 78 writes instead of 617.}
+
+\subsection{Resource Utilization}
+Table~\ref{tab:util} shows post-route utilization. The full design uses
+5.1\% of LUTs and 3.6\% of flip-flops, and no DSP blocks, since binary
+HDC needs no multipliers. UltraRAM is the most heavily used resource at
+37.5\%. Within the accelerator the bundler dominates, with 3{,}584 LUTs
+and all 5{,}120 of its counter flip-flops, about 70\% of the
+accelerator's logic.
+
+\begin{table*}[t]
+\caption{Post-Route Resource Utilization (XCK26)}
+\label{tab:util}
+\centering
+\begin{tabular}{|l|r|r|r|r|r|}
+\hline
+\textbf{Block} & \textbf{LUTs} & \textbf{FFs} & \textbf{BRAM36} & \textbf{URAM} & \textbf{DSP} \\
+\hline
+Bundler                      & 3{,}584 & 5{,}120 & --  & -- & 0 \\
+Hamming unit + class memory$^{\mathrm{a}}$ & 819 & 109 & 7.5 & -- & 0 \\
+Level memory                 & --      & --      & 7.5 & -- & 0 \\
+Identity memory              & --      & --      & --  & 24 & 0 \\
+Controller                   & 333     & 86      & --  & -- & 0 \\
+Distance + argmin            & 282     & 392     & --  & -- & 0 \\
+Feature buffer               & 94      & 4       & --  & -- & 0 \\
+Memory-map interface + hold reg. & 107 & 1{,}602 & -- & -- & 0 \\
+AXI slave bridge             & 14      & 113     & --  & -- & 0 \\
+\hline
+\textbf{Accelerator total}   & \textbf{5{,}238} & \textbf{7{,}426} & \textbf{15} & \textbf{24} & \textbf{0} \\
+AXI SmartConnect             & 755     & 871     & --  & -- & 0 \\
+\textbf{Full design}         & \textbf{6{,}004} & \textbf{8{,}330} & \textbf{15} & \textbf{24} & \textbf{0} \\
+Utilization (\%)             & 5.13    & 3.56    & 10.42 & 37.50 & 0.00 \\
+\hline
+\multicolumn{6}{l}{$^{\mathrm{a}}$Vivado merged most of the popcount logic into the class-memory hierarchy.}
+\end{tabular}
+\end{table*}
+
+\subsection{Timing}
+The design meets timing at 100~MHz with a worst negative slack of
++4.095~ns (setup) and +0.013~ns (hold). The critical path runs from the
+cascaded UltraRAM output of the identity memory through one LUT to the
+enable of a bundler counter. It takes about 5.9~ns, so the datapath could
+run at roughly 169~MHz on a configurable clock. The course platform
+fixes the PL clock at 100~MHz.
+
+\subsection{Power and Energy}
+Vivado's post-route power analysis estimates 2.82~W total on-chip
+power, of which the processing system accounts for 2.42~W, the
+accelerator for 0.096~W, and programmable-logic static power for 0.30~W.
+From these estimates the accelerator consumes about
+$0.096\,\text{W}\times103.8\,\mu\text{s}\approx10\,\mu$J per inference
+(about 42~$\mu$J including PL static and interconnect power).
+Board-level power could not be measured, because jobs run on remote
+cluster boards with no access to power instrumentation, so all power and
+energy figures here are Vivado estimates.
+\TODO{(L/A) optional: ARM energy estimate for comparison, clearly labeled
+as an estimate.}
+
+\subsection{Scalability}
+\TODO{(L) W=1024 (measured or projected): about 5,240 cycles, about 30
+URAM, roughly double the bundler flip-flops. URAM dual porting allows two
+features per cycle. Limits: URAM capacity, bundler size, and host I/O.
+Combined packing + W=1024 projection of about 250x.}
+
+% ---------------------------------------------------------------------
+\section{Challenges}\label{sec:challenges}
+% ---------------------------------------------------------------------
+\begin{itemize}
+  \item \emph{Memory inference.} Vivado rejected a parameterized
+        \texttt{ram\_style} attribute. Selecting the memory type with
+        generate blocks and literal attributes produced the intended
+        UltraRAM mapping.
+  \item \emph{Mixed-language integration.} The VHDL AXI wrapper
+        instantiates the SystemVerilog design through a component
+        declaration.
+  \item \emph{Address space.} The default 64~KB AXI aperture could not
+        reach the control registers at the top of the 18-bit word space,
+        so the aperture was set to 1~MB.
+  \item \emph{Registered reads.} The memory map returns read data one
+        cycle after the request, so the AXI read response is delayed by
+        one cycle.
+  \item \emph{Running on a shared cluster.} Jobs receive only one
+        executable and return only standard output, with a 300~s limit.
+        The baseline and the driver therefore carry their data appended
+        to the executable, and the C++ reference had to be patched to
+        build for ARM.
+  \item \emph{Bit ordering.} \texttt{\$readmemh} places the first hex
+        character of a line at the most significant bit, so chunk 0 of a
+        vector is the last 128 hex characters. The testbenches, the data
+        packing script, and the 32-bit staging lanes all had to use the
+        same slicing, which we checked by comparing known lanes on the
+        board against the source files.
+  \item \emph{Testbench handshakes.} A first version waited for done to
+        be high rather than to rise; because done stays high until the
+        next GO, the second sample was checked one cycle after starting
+        and the next one was loaded while busy, which the
+        no-load-while-busy assertion caught. Waiting for the rising edge
+        fixed it.
+  \item \emph{Latency conventions.} The argmin search takes 26 steps,
+        but the result is first visible 27 cycles after the last input
+        when counted the same way as the Hamming unit's 3-cycle latency.
+        The assertions and the interface specification use the
+        27-cycle definition.
+\end{itemize}
+
+% ---------------------------------------------------------------------
+\section{Conclusion}\label{sec:concl}
+% ---------------------------------------------------------------------
+We implemented binary HDC inference for spoken letter recognition on a
+Kria KV260. The accelerator reproduces the software reference exactly
+on all 1{,}559 ISOLET test samples and achieves $147\times$ compute and
+$92\times$ end-to-end speedups over the embedded ARM while using a small
+fraction of the device. Future work includes DMA transfer of level data,
+processing multiple samples concurrently, and a higher clock frequency.
+\TODO{(L) update with packing / W=1024 / energy results.}
+
+% ---------------------------------------------------------------------
+\section*{Acknowledgment}
+The authors thank Prof.~Rickard Ewetz and the course staff for the KV260
+cluster infrastructure and the AXI memory-map template used for system
+integration.
+
+\begin{thebibliography}{00}
+\bibitem{kanerva2009} P. Kanerva, ``Hyperdimensional computing: An
+introduction to computing in distributed representation with
+high-dimensional random vectors,'' \emph{Cognitive Computation}, vol.~1,
+no.~2, pp.~139--159, 2009.
+\bibitem{voicehd} M. Imani, D. Kong, A. Rahimi, and T. Rosing,
+``VoiceHD: Hyperdimensional computing for efficient speech recognition,''
+in \emph{Proc. IEEE Int. Conf. Rebooting Computing (ICRC)}, 2017.
+\bibitem{isolet} R. Cole and M. Fanty, ``ISOLET,'' UCI Machine Learning
+Repository, 1990.
+\bibitem{zeldax} Zeldax64, ``hdc,'' GitHub repository.
+[Online]. Available: https://github.com/Zeldax64/hdc
+\bibitem{kv260} AMD, ``Kria KV260 Vision AI Starter Kit,'' product
+documentation. {[Online]. Available: https://docs.amd.com/r/en-US/ug1089-kv260-starter-kit/Summary}
+\end{thebibliography}
+
+\end{document}
