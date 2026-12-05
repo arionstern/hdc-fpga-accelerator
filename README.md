@@ -101,7 +101,7 @@ The prebuilt bitstream is `sw/fpga/hdc.bin`. To rebuild it:
    Bitstream → `-bin_file` on, IP → Repository → add `ip_repo/`.
 2. Create block design `design_1`: add the Zynq UltraScale+ MPSoC, run block
    automation (board preset), and in PS-PL configuration keep only
-   **AXI HPM0 FPD** enabled. PL0 stays at 100 MHz.
+   **AXI HPM0 FPD** enabled. PL0 stays at 100 MHz. Or source `scripts/design_1_bd.tcl` to recreate the block design.
 3. Add the **HDC Accelerator** IP and run connection automation
    (HPM0 FPD through SmartConnect, all clocks on `pl_clk0`).
 4. Address Editor: base `0xA000_0000`, range **1M**.
@@ -182,3 +182,7 @@ the accelerator.
   version in Zeldax64/hdc, converted from
   [moimani/HD-IDHV](https://github.com/moimani/HD-IDHV).
   `scripts/fetch_isolet.sh` downloads the original UCI files if needed.
+- **Course infrastructure:** EEL 4720/5721 (University of Florida): the
+  Lab 4 AXI4-Lite memory-map bridge in `ip_repo/hdc_1_0/hdl/`, the
+  `Board`/`Timer` classes in `sw/fpga/`, `scripts/check_bd.tcl`, and the
+  KV260 cluster.
