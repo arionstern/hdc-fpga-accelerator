@@ -93,3 +93,64 @@ class ham_driver extends uvm_driver #(ham_item);
     end
   endtask
 endclass
+
+// 5. result item: one DUT output, built by the monitor
+class ham_result extends uvm_sequence_item;
+  logic [POP_W-1:0]   rx_distance;       // DUT distance
+  logic [CLASS_W-1:0] rx_class_index;    // DUT class_index_out
+  logic               rx_last;           // DUT last_out
+
+  `uvm_object_utils(ham_result)
+
+  function new(string name = "ham_result");
+    super.new(name);
+  endfunction
+endclass
+
+// 6. monitor: watches the pins, never drives them
+//    every clock: inputs seen  -> in_ap  (to the scoreboard's prediction)
+//                 outputs seen -> out_ap (to the scoreboard's comparison)
+class ham_monitor extends uvm_monitor;
+  `uvm_component_utils(ham_monitor)
+
+  virtual ham_if vif;
+  uvm_analysis_port #(ham_item)   in_ap;    // broadcasts input items
+  uvm_analysis_port #(ham_result) out_ap;   // broadcasts result items
+
+  function new(string name, uvm_component parent);
+    super.new(name, parent);
+  endfunction
+
+  function void build_phase(uvm_phase phase);
+    super.build_phase(phase);
+    in_ap  = new("in_ap",  this);           // ports are created with new, not the factory
+    out_ap = new("out_ap", this);
+    if (!uvm_config_db#(virtual ham_if)::get(this, "", "vif", vif))
+      `uvm_fatal("MON", "no virtual interface in config_db")
+  endfunction
+
+  task run_phase(uvm_phase phase);
+    ham_item   in;
+    ham_result out;
+    forever begin
+      @(posedge vif.clk);                   // sample what the DUT sees at this edge
+
+      if (vif.valid_in === 1'b1) begin      // an input was accepted this cycle
+        in = ham_item::type_id::create("in");
+        in.tx_sample_chunk = vif.sample_chunk;
+        in.tx_class_chunk  = vif.class_chunk;
+        in.tx_class_index  = vif.class_index_in;
+        in.tx_last         = vif.last_in;
+        in_ap.write(in);                    // send to everyone connected (the scoreboard)
+      end
+
+      if (vif.valid_out === 1'b1) begin     // a result came out this cycle
+        out = ham_result::type_id::create("out");
+        out.rx_distance    = vif.distance;
+        out.rx_class_index = vif.class_index_out;
+        out.rx_last        = vif.last_out;
+        out_ap.write(out);                  // send the result to the scoreboard
+      end
+    end
+  endtask
+endclass
