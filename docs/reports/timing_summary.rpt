@@ -1,7 +1,7 @@
 Copyright 1986-2022 Xilinx, Inc. All Rights Reserved. Copyright 2022-2026 Advanced Micro Devices, Inc. All Rights Reserved.
 --------------------------------------------------------------------------------------------------------------------------------------------------
 | Tool Version      : Vivado v.2025.2.1 (win64) Build 6403652 Thu Mar 19 19:48:24 GMT 2026
-| Date              : Thu Dec  3 13:47:52 2026
+| Date              : Sat Dec  5 15:13:33 2026
 | Host              : Lathans-Laptop running 64-bit major release  (build 9200)
 | Command           : report_timing_summary -file C:/Users/latha/EEL5721/hdc-fpga-accelerator/docs/reports/timing_summary.rpt
 | Design            : design_1_wrapper
@@ -139,7 +139,7 @@ Table of Contents
 
     WNS(ns)      TNS(ns)  TNS Failing Endpoints  TNS Total Endpoints      WHS(ns)      THS(ns)  THS Failing Endpoints  THS Total Endpoints     WPWS(ns)     TPWS(ns)  TPWS Failing Endpoints  TPWS Total Endpoints  
     -------      -------  ---------------------  -------------------      -------      -------  ---------------------  -------------------     --------     --------  ----------------------  --------------------  
-      4.095        0.000                      0                27795        0.013        0.000                      0                27795        3.500        0.000                       0                  8474  
+      4.095        0.000                      0                27871        0.013        0.000                      0                27871        3.500        0.000                       0                  8522  
 
 
 All user specified timing constraints are met.
@@ -163,7 +163,7 @@ clk_pl_1  {0.000 5.000}      10.000          100.000
 
 Clock             WNS(ns)      TNS(ns)  TNS Failing Endpoints  TNS Total Endpoints      WHS(ns)      THS(ns)  THS Failing Endpoints  THS Total Endpoints     WPWS(ns)     TPWS(ns)  TPWS Failing Endpoints  TPWS Total Endpoints  
 -----             -------      -------  ---------------------  -------------------      -------      -------  ---------------------  -------------------     --------     --------  ----------------------  --------------------  
-clk_pl_0            4.095        0.000                      0                27795        0.013        0.000                      0                27795        3.500        0.000                       0                  8474  
+clk_pl_0            4.095        0.000                      0                27871        0.013        0.000                      0                27871        3.500        0.000                       0                  8522  
 
 
 ------------------------------------------------------------------------------------------------
@@ -203,25 +203,25 @@ PW    :            0  Failing Endpoints,  Worst Slack        3.500ns,  Total Vio
 Max Delay Paths
 --------------------------------------------------------------------------------------
 Slack (MET) :             4.095ns  (required time - arrival time)
-  Source:                 design_1_i/hdc_0/inst/pipeline_slave_lite_v1_0_S00_AXI_inst/U_WRAPPER/U_USER_APP/u_hdc_top/id_mem/g_uram.memory_reg_uram_15/CLK
-                            (rising edge-triggered cell URAM288 clocked by clk_pl_0  {rise@0.000ns fall@5.000ns period=10.000ns})
-  Destination:            design_1_i/hdc_0/inst/pipeline_slave_lite_v1_0_S00_AXI_inst/U_WRAPPER/U_USER_APP/u_hdc_top/bundler_inst/bit_count_reg[365][6]/CE
-                            (rising edge-triggered cell FDSE clocked by clk_pl_0  {rise@0.000ns fall@5.000ns period=10.000ns})
+  Source:                 design_1_i/hdc_0/inst/pipeline_slave_lite_v1_0_S00_AXI_inst/axi_awaddr_reg[15]/C
+                            (rising edge-triggered cell FDRE clocked by clk_pl_0  {rise@0.000ns fall@5.000ns period=10.000ns})
+  Destination:            design_1_i/hdc_0/inst/pipeline_slave_lite_v1_0_S00_AXI_inst/U_WRAPPER/U_USER_APP/load_data_out_r_reg[391]/CE
+                            (rising edge-triggered cell FDRE clocked by clk_pl_0  {rise@0.000ns fall@5.000ns period=10.000ns})
   Path Group:             clk_pl_0
   Path Type:              Setup (Max at Slow Process Corner)
   Requirement:            10.000ns  (clk_pl_0 rise@10.000ns - clk_pl_0 rise@0.000ns)
-  Data Path Delay:        5.449ns  (logic 2.553ns (46.855%)  route 2.896ns (53.145%))
-  Logic Levels:           3  (LUT3=1 URAM288=2)
-  Clock Path Skew:        -0.217ns (DCD - SCD + CPR)
-    Destination Clock Delay (DCD):    2.743ns = ( 12.743 - 10.000 ) 
-    Source Clock Delay      (SCD):    3.121ns
-    Clock Pessimism Removal (CPR):    0.161ns
+  Data Path Delay:        5.329ns  (logic 0.814ns (15.274%)  route 4.515ns (84.726%))
+  Logic Levels:           5  (LUT3=1 LUT4=2 LUT5=1 LUT6=1)
+  Clock Path Skew:        -0.336ns (DCD - SCD + CPR)
+    Destination Clock Delay (DCD):    2.579ns = ( 12.579 - 10.000 ) 
+    Source Clock Delay      (SCD):    3.079ns
+    Clock Pessimism Removal (CPR):    0.164ns
   Clock Uncertainty:      0.160ns  ((TSJ^2 + DJ^2)^1/2) / 2 + PE
     Total System Jitter     (TSJ):    0.071ns
     Discrete Jitter          (DJ):    0.312ns
     Phase Error              (PE):    0.000ns
-  Clock Net Delay (Source):      2.854ns (routing 1.304ns, distribution 1.550ns)
-  Clock Net Delay (Destination): 2.527ns (routing 1.194ns, distribution 1.333ns)
+  Clock Net Delay (Source):      2.812ns (routing 1.304ns, distribution 1.508ns)
+  Clock Net Delay (Destination): 2.363ns (routing 1.194ns, distribution 1.169ns)
 
     Location             Delay type                Incr(ns)  Path(ns)    Netlist Resource(s)
   -------------------------------------------------------------------    -------------------
@@ -231,22 +231,28 @@ Slack (MET) :             4.095ns  (required time - arrival time)
                          net (fo=1, routed)           0.229     0.229    design_1_i/zynq_ultra_ps_e_0/U0/pl_clk_unbuffered[0]
     BUFG_PS_X0Y80        BUFG_PS (Prop_BUFG_PS_I_O)
                                                       0.038     0.267 r  design_1_i/zynq_ultra_ps_e_0/U0/buffer_pl_clk_0.PL_CLK_0_BUFG/O
-    X1Y2 (CLOCK_ROOT)    net (fo=8474, routed)        2.854     3.121    design_1_i/hdc_0/inst/pipeline_slave_lite_v1_0_S00_AXI_inst/U_WRAPPER/U_USER_APP/u_hdc_top/id_mem/s00_axi_aclk
-    URAM288_X0Y48        URAM288                                      r  design_1_i/hdc_0/inst/pipeline_slave_lite_v1_0_S00_AXI_inst/U_WRAPPER/U_USER_APP/u_hdc_top/id_mem/g_uram.memory_reg_uram_15/CLK
+    X1Y2 (CLOCK_ROOT)    net (fo=8522, routed)        2.812     3.079    design_1_i/hdc_0/inst/pipeline_slave_lite_v1_0_S00_AXI_inst/s00_axi_aclk
+    SLICE_X11Y98         FDRE                                         r  design_1_i/hdc_0/inst/pipeline_slave_lite_v1_0_S00_AXI_inst/axi_awaddr_reg[15]/C
   -------------------------------------------------------------------    -------------------
-    URAM288_X0Y48        URAM288 (Prop_URAM_288K_INST_URAM288_CLK_CAS_OUT_DOUT_A[5])
-                                                      1.827     4.948 r  design_1_i/hdc_0/inst/pipeline_slave_lite_v1_0_S00_AXI_inst/U_WRAPPER/U_USER_APP/u_hdc_top/id_mem/g_uram.memory_reg_uram_15/CAS_OUT_DOUT_A[5]
-                         net (fo=1, routed)           0.001     4.949    design_1_i/hdc_0/inst/pipeline_slave_lite_v1_0_S00_AXI_inst/U_WRAPPER/U_USER_APP/u_hdc_top/id_mem/g_uram.memory_reg_uram_16_Cas_DoutA_1[5]
-    URAM288_X0Y49        URAM288 (Prop_URAM_288K_INST_URAM288_CAS_IN_DOUT_A[5]_CAS_OUT_DOUT_A[5])
-                                                      0.261     5.210 r  design_1_i/hdc_0/inst/pipeline_slave_lite_v1_0_S00_AXI_inst/U_WRAPPER/U_USER_APP/u_hdc_top/id_mem/g_uram.memory_reg_uram_16/CAS_OUT_DOUT_A[5]
-                         net (fo=1, routed)           0.001     5.211    design_1_i/hdc_0/inst/pipeline_slave_lite_v1_0_S00_AXI_inst/U_WRAPPER/U_USER_APP/u_hdc_top/id_mem/g_uram.memory_reg_uram_17_Cas_DoutA_2[5]
-    URAM288_X0Y50        URAM288 (Prop_URAM_288K_INST_URAM288_CAS_IN_DOUT_A[5]_DOUT_A[5])
-                                                      0.269     5.480 r  design_1_i/hdc_0/inst/pipeline_slave_lite_v1_0_S00_AXI_inst/U_WRAPPER/U_USER_APP/u_hdc_top/id_mem/g_uram.memory_reg_uram_17/DOUT_A[5]
-                         net (fo=1, routed)           0.621     6.101    design_1_i/hdc_0/inst/pipeline_slave_lite_v1_0_S00_AXI_inst/U_WRAPPER/U_USER_APP/u_hdc_top/hdc_control_inst/r_data[365]
-    SLICE_X27Y181        LUT3 (Prop_B5LUT_SLICEL_I1_O)
-                                                      0.196     6.297 r  design_1_i/hdc_0/inst/pipeline_slave_lite_v1_0_S00_AXI_inst/U_WRAPPER/U_USER_APP/u_hdc_top/hdc_control_inst/bit_count[365][9]_i_1/O
-                         net (fo=10, routed)          2.273     8.570    design_1_i/hdc_0/inst/pipeline_slave_lite_v1_0_S00_AXI_inst/U_WRAPPER/U_USER_APP/u_hdc_top/bundler_inst/bit_count_reg[365][9]_0[0]
-    SLICE_X22Y175        FDSE                                         r  design_1_i/hdc_0/inst/pipeline_slave_lite_v1_0_S00_AXI_inst/U_WRAPPER/U_USER_APP/u_hdc_top/bundler_inst/bit_count_reg[365][6]/CE
+    SLICE_X11Y98         FDRE (Prop_EFF2_SLICEL_C_Q)
+                                                      0.116     3.195 r  design_1_i/hdc_0/inst/pipeline_slave_lite_v1_0_S00_AXI_inst/axi_awaddr_reg[15]/Q
+                         net (fo=14, routed)          1.461     4.656    design_1_i/hdc_0/inst/pipeline_slave_lite_v1_0_S00_AXI_inst/U_WRAPPER/U_USER_APP/unpack_word_reg[31]_0[13]
+    SLICE_X21Y120        LUT4 (Prop_D5LUT_SLICEM_I2_O)
+                                                      0.135     4.791 f  design_1_i/hdc_0/inst/pipeline_slave_lite_v1_0_S00_AXI_inst/U_WRAPPER/U_USER_APP/load_sel_r[1]_i_2/O
+                         net (fo=2, routed)           0.211     5.002    design_1_i/hdc_0/inst/pipeline_slave_lite_v1_0_S00_AXI_inst/U_WRAPPER/U_USER_APP/load_sel_r[1]_i_2_n_0
+    SLICE_X22Y121        LUT5 (Prop_D6LUT_SLICEL_I4_O)
+                                                      0.136     5.138 f  design_1_i/hdc_0/inst/pipeline_slave_lite_v1_0_S00_AXI_inst/U_WRAPPER/U_USER_APP/load_addr_out_r[13]_i_2/O
+                         net (fo=2, routed)           0.444     5.582    design_1_i/hdc_0/inst/pipeline_slave_lite_v1_0_S00_AXI_inst/U_WRAPPER/U_USER_APP/load_addr_out_r[13]_i_2_n_0
+    SLICE_X23Y122        LUT3 (Prop_B6LUT_SLICEL_I2_O)
+                                                      0.138     5.720 r  design_1_i/hdc_0/inst/pipeline_slave_lite_v1_0_S00_AXI_inst/U_WRAPPER/U_USER_APP/load_sel_out_r[1]_i_4/O
+                         net (fo=3, routed)           0.381     6.101    design_1_i/hdc_0/inst/pipeline_slave_lite_v1_0_S00_AXI_inst/U_WRAPPER/U_USER_APP/load_sel_out_r[1]_i_4_n_0
+    SLICE_X22Y122        LUT6 (Prop_H6LUT_SLICEL_I1_O)
+                                                      0.137     6.238 r  design_1_i/hdc_0/inst/pipeline_slave_lite_v1_0_S00_AXI_inst/U_WRAPPER/U_USER_APP/load_sel_out_r[1]_i_2/O
+                         net (fo=4, routed)           0.426     6.663    design_1_i/hdc_0/inst/pipeline_slave_lite_v1_0_S00_AXI_inst/U_WRAPPER/U_USER_APP/load_sel_out_r[1]_i_2_n_0
+    SLICE_X23Y123        LUT4 (Prop_C5LUT_SLICEL_I0_O)
+                                                      0.152     6.815 r  design_1_i/hdc_0/inst/pipeline_slave_lite_v1_0_S00_AXI_inst/U_WRAPPER/U_USER_APP/load_addr_out_r[9]_i_1/O
+                         net (fo=526, routed)         1.593     8.408    design_1_i/hdc_0/inst/pipeline_slave_lite_v1_0_S00_AXI_inst/U_WRAPPER/U_USER_APP/load_addr_out_r[0]
+    SLICE_X28Y171        FDRE                                         r  design_1_i/hdc_0/inst/pipeline_slave_lite_v1_0_S00_AXI_inst/U_WRAPPER/U_USER_APP/load_data_out_r_reg[391]/CE
   -------------------------------------------------------------------    -------------------
 
                          (clock clk_pl_0 rise edge)
@@ -255,15 +261,15 @@ Slack (MET) :             4.095ns  (required time - arrival time)
                          net (fo=1, routed)           0.181    10.181    design_1_i/zynq_ultra_ps_e_0/U0/pl_clk_unbuffered[0]
     BUFG_PS_X0Y80        BUFG_PS (Prop_BUFG_PS_I_O)
                                                       0.035    10.216 r  design_1_i/zynq_ultra_ps_e_0/U0/buffer_pl_clk_0.PL_CLK_0_BUFG/O
-    X1Y2 (CLOCK_ROOT)    net (fo=8474, routed)        2.527    12.743    design_1_i/hdc_0/inst/pipeline_slave_lite_v1_0_S00_AXI_inst/U_WRAPPER/U_USER_APP/u_hdc_top/bundler_inst/s00_axi_aclk
-    SLICE_X22Y175        FDSE                                         r  design_1_i/hdc_0/inst/pipeline_slave_lite_v1_0_S00_AXI_inst/U_WRAPPER/U_USER_APP/u_hdc_top/bundler_inst/bit_count_reg[365][6]/C
-                         clock pessimism              0.161    12.904    
-                         clock uncertainty           -0.160    12.744    
-    SLICE_X22Y175        FDSE (Setup_DFF_SLICEL_C_CE)
-                                                     -0.079    12.665    design_1_i/hdc_0/inst/pipeline_slave_lite_v1_0_S00_AXI_inst/U_WRAPPER/U_USER_APP/u_hdc_top/bundler_inst/bit_count_reg[365][6]
+    X1Y2 (CLOCK_ROOT)    net (fo=8522, routed)        2.363    12.579    design_1_i/hdc_0/inst/pipeline_slave_lite_v1_0_S00_AXI_inst/U_WRAPPER/U_USER_APP/s00_axi_aclk
+    SLICE_X28Y171        FDRE                                         r  design_1_i/hdc_0/inst/pipeline_slave_lite_v1_0_S00_AXI_inst/U_WRAPPER/U_USER_APP/load_data_out_r_reg[391]/C
+                         clock pessimism              0.164    12.743    
+                         clock uncertainty           -0.160    12.583    
+    SLICE_X28Y171        FDRE (Setup_EFF2_SLICEM_C_CE)
+                                                     -0.080    12.503    design_1_i/hdc_0/inst/pipeline_slave_lite_v1_0_S00_AXI_inst/U_WRAPPER/U_USER_APP/load_data_out_r_reg[391]
   -------------------------------------------------------------------
-                         required time                         12.665    
-                         arrival time                          -8.570    
+                         required time                         12.503    
+                         arrival time                          -8.408    
   -------------------------------------------------------------------
                          slack                                  4.095    
 
@@ -274,21 +280,21 @@ Slack (MET) :             4.095ns  (required time - arrival time)
 Min Delay Paths
 --------------------------------------------------------------------------------------
 Slack (MET) :             0.013ns  (arrival time - required time)
-  Source:                 design_1_i/hdc_0/inst/pipeline_slave_lite_v1_0_S00_AXI_inst/U_WRAPPER/U_USER_APP/stage_r_reg[304]/C
+  Source:                 design_1_i/hdc_0/inst/pipeline_slave_lite_v1_0_S00_AXI_inst/U_WRAPPER/U_USER_APP/rd_data_r_reg[5]/C
                             (rising edge-triggered cell FDRE clocked by clk_pl_0  {rise@0.000ns fall@5.000ns period=10.000ns})
-  Destination:            design_1_i/hdc_0/inst/pipeline_slave_lite_v1_0_S00_AXI_inst/U_WRAPPER/U_USER_APP/load_data_out_r_reg[304]/D
+  Destination:            design_1_i/hdc_0/inst/pipeline_slave_lite_v1_0_S00_AXI_inst/axi_rdata_reg[5]/D
                             (rising edge-triggered cell FDRE clocked by clk_pl_0  {rise@0.000ns fall@5.000ns period=10.000ns})
   Path Group:             clk_pl_0
   Path Type:              Hold (Min at Slow Process Corner)
   Requirement:            0.000ns  (clk_pl_0 rise@0.000ns - clk_pl_0 rise@0.000ns)
-  Data Path Delay:        0.235ns  (logic 0.112ns (47.660%)  route 0.123ns (52.340%))
+  Data Path Delay:        0.227ns  (logic 0.114ns (50.220%)  route 0.113ns (49.780%))
   Logic Levels:           0  
-  Clock Path Skew:        0.120ns (DCD - SCD - CPR)
-    Destination Clock Delay (DCD):    3.076ns
-    Source Clock Delay      (SCD):    2.739ns
-    Clock Pessimism Removal (CPR):    0.216ns
-  Clock Net Delay (Source):      2.523ns (routing 1.194ns, distribution 1.329ns)
-  Clock Net Delay (Destination): 2.809ns (routing 1.304ns, distribution 1.505ns)
+  Clock Path Skew:        0.112ns (DCD - SCD - CPR)
+    Destination Clock Delay (DCD):    3.110ns
+    Source Clock Delay      (SCD):    2.788ns
+    Clock Pessimism Removal (CPR):    0.210ns
+  Clock Net Delay (Source):      2.572ns (routing 1.194ns, distribution 1.378ns)
+  Clock Net Delay (Destination): 2.843ns (routing 1.304ns, distribution 1.539ns)
 
     Location             Delay type                Incr(ns)  Path(ns)    Netlist Resource(s)
   -------------------------------------------------------------------    -------------------
@@ -298,13 +304,13 @@ Slack (MET) :             0.013ns  (arrival time - required time)
                          net (fo=1, routed)           0.181     0.181    design_1_i/zynq_ultra_ps_e_0/U0/pl_clk_unbuffered[0]
     BUFG_PS_X0Y80        BUFG_PS (Prop_BUFG_PS_I_O)
                                                       0.035     0.216 r  design_1_i/zynq_ultra_ps_e_0/U0/buffer_pl_clk_0.PL_CLK_0_BUFG/O
-    X1Y2 (CLOCK_ROOT)    net (fo=8474, routed)        2.523     2.739    design_1_i/hdc_0/inst/pipeline_slave_lite_v1_0_S00_AXI_inst/U_WRAPPER/U_USER_APP/s00_axi_aclk
-    SLICE_X20Y167        FDRE                                         r  design_1_i/hdc_0/inst/pipeline_slave_lite_v1_0_S00_AXI_inst/U_WRAPPER/U_USER_APP/stage_r_reg[304]/C
+    X1Y2 (CLOCK_ROOT)    net (fo=8522, routed)        2.572     2.788    design_1_i/hdc_0/inst/pipeline_slave_lite_v1_0_S00_AXI_inst/U_WRAPPER/U_USER_APP/s00_axi_aclk
+    SLICE_X4Y108         FDRE                                         r  design_1_i/hdc_0/inst/pipeline_slave_lite_v1_0_S00_AXI_inst/U_WRAPPER/U_USER_APP/rd_data_r_reg[5]/C
   -------------------------------------------------------------------    -------------------
-    SLICE_X20Y167        FDRE (Prop_GFF_SLICEM_C_Q)
-                                                      0.112     2.851 r  design_1_i/hdc_0/inst/pipeline_slave_lite_v1_0_S00_AXI_inst/U_WRAPPER/U_USER_APP/stage_r_reg[304]/Q
-                         net (fo=1, routed)           0.123     2.974    design_1_i/hdc_0/inst/pipeline_slave_lite_v1_0_S00_AXI_inst/U_WRAPPER/U_USER_APP/stage_r[304]
-    SLICE_X21Y167        FDRE                                         r  design_1_i/hdc_0/inst/pipeline_slave_lite_v1_0_S00_AXI_inst/U_WRAPPER/U_USER_APP/load_data_out_r_reg[304]/D
+    SLICE_X4Y108         FDRE (Prop_GFF2_SLICEM_C_Q)
+                                                      0.114     2.902 r  design_1_i/hdc_0/inst/pipeline_slave_lite_v1_0_S00_AXI_inst/U_WRAPPER/U_USER_APP/rd_data_r_reg[5]/Q
+                         net (fo=1, routed)           0.113     3.015    design_1_i/hdc_0/inst/pipeline_slave_lite_v1_0_S00_AXI_inst/mmap_rd_data[5]
+    SLICE_X2Y108         FDRE                                         r  design_1_i/hdc_0/inst/pipeline_slave_lite_v1_0_S00_AXI_inst/axi_rdata_reg[5]/D
   -------------------------------------------------------------------    -------------------
 
                          (clock clk_pl_0 rise edge)
@@ -313,14 +319,14 @@ Slack (MET) :             0.013ns  (arrival time - required time)
                          net (fo=1, routed)           0.229     0.229    design_1_i/zynq_ultra_ps_e_0/U0/pl_clk_unbuffered[0]
     BUFG_PS_X0Y80        BUFG_PS (Prop_BUFG_PS_I_O)
                                                       0.038     0.267 r  design_1_i/zynq_ultra_ps_e_0/U0/buffer_pl_clk_0.PL_CLK_0_BUFG/O
-    X1Y2 (CLOCK_ROOT)    net (fo=8474, routed)        2.809     3.076    design_1_i/hdc_0/inst/pipeline_slave_lite_v1_0_S00_AXI_inst/U_WRAPPER/U_USER_APP/s00_axi_aclk
-    SLICE_X21Y167        FDRE                                         r  design_1_i/hdc_0/inst/pipeline_slave_lite_v1_0_S00_AXI_inst/U_WRAPPER/U_USER_APP/load_data_out_r_reg[304]/C
-                         clock pessimism             -0.216     2.859    
-    SLICE_X21Y167        FDRE (Hold_EFF2_SLICEM_C_D)
-                                                      0.102     2.961    design_1_i/hdc_0/inst/pipeline_slave_lite_v1_0_S00_AXI_inst/U_WRAPPER/U_USER_APP/load_data_out_r_reg[304]
+    X1Y2 (CLOCK_ROOT)    net (fo=8522, routed)        2.843     3.110    design_1_i/hdc_0/inst/pipeline_slave_lite_v1_0_S00_AXI_inst/s00_axi_aclk
+    SLICE_X2Y108         FDRE                                         r  design_1_i/hdc_0/inst/pipeline_slave_lite_v1_0_S00_AXI_inst/axi_rdata_reg[5]/C
+                         clock pessimism             -0.210     2.900    
+    SLICE_X2Y108         FDRE (Hold_BFF2_SLICEM_C_D)
+                                                      0.102     3.002    design_1_i/hdc_0/inst/pipeline_slave_lite_v1_0_S00_AXI_inst/axi_rdata_reg[5]
   -------------------------------------------------------------------
-                         required time                         -2.961    
-                         arrival time                           2.974    
+                         required time                         -3.002    
+                         arrival time                           3.015    
   -------------------------------------------------------------------
                          slack                                  0.013    
 
