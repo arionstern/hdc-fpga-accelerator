@@ -154,3 +154,78 @@ class ham_monitor extends uvm_monitor;
     end
   endtask
 endclass
+
+// 7. scoreboard: reference model + in-order comparison
+//    input item  -> predict {popcount(a ^ b), class_index, last}, push on a queue
+//    result item -> pop the oldest prediction and compare
+//    The DUT is an in-order pipeline, so a queue lines results up with their
+//    inputs without knowing the latency.
+
+// two write() functions in one class need different names: these macros
+// make port types that call write_in() and write_out()
+`uvm_analysis_imp_decl(_in)
+`uvm_analysis_imp_decl(_out)
+
+class ham_scoreboard extends uvm_scoreboard;
+  `uvm_component_utils(ham_scoreboard)
+
+  uvm_analysis_imp_in  #(ham_item,   ham_scoreboard) in_imp;    // receives in_ap
+  uvm_analysis_imp_out #(ham_result, ham_scoreboard) out_imp;   // receives out_ap
+
+  ham_result   expected_q[$];          // predictions waiting for their result
+  int unsigned passes = 0;
+  int unsigned fails  = 0;
+
+  function new(string name, uvm_component parent);
+    super.new(name, parent);
+  endfunction
+
+  function void build_phase(uvm_phase phase);
+    super.build_phase(phase);
+    in_imp  = new("in_imp",  this);
+    out_imp = new("out_imp", this);
+  endfunction
+
+  // called by the monitor's in_ap.write(): predict the result
+  function void write_in(ham_item t);
+    ham_result exp;
+    exp = ham_result::type_id::create("exp");
+    exp.rx_distance    = $countones(t.tx_sample_chunk ^ t.tx_class_chunk);
+    exp.rx_class_index = t.tx_class_index;
+    exp.rx_last        = t.tx_last;
+    expected_q.push_back(exp);
+  endfunction
+
+  // called by the monitor's out_ap.write(): compare with the oldest prediction
+  function void write_out(ham_result t);
+    ham_result exp;
+    if (expected_q.size() == 0) begin
+      `uvm_error("SB", "result with no matching input")
+      fails++;
+      return;
+    end
+    exp = expected_q.pop_front();
+    if (t.rx_distance    === exp.rx_distance &&
+        t.rx_class_index === exp.rx_class_index &&
+        t.rx_last        === exp.rx_last)
+      passes++;
+    else begin
+      `uvm_error("SB", $sformatf("got distance %0d class %0d last %0b, expected %0d %0d %0b",
+                 t.rx_distance, t.rx_class_index, t.rx_last,
+                 exp.rx_distance, exp.rx_class_index, exp.rx_last))
+      fails++;
+    end
+  endfunction
+
+  // end of the run: leftovers are inputs that never produced a result
+  function void report_phase(uvm_phase phase);
+    if (expected_q.size() != 0) begin
+      `uvm_error("SB", $sformatf("%0d inputs never produced a result", expected_q.size()))
+      fails += expected_q.size();
+    end
+    if (fails == 0 && passes > 0)
+      `uvm_info("SB", $sformatf("PASS: %0d of %0d results correct", passes, passes), UVM_NONE)
+    else
+      `uvm_error("SB", $sformatf("FAIL: %0d passed, %0d failed", passes, fails))
+  endfunction
+endclass
