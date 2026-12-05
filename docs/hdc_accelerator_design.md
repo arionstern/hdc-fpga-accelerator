@@ -1,6 +1,6 @@
 # HDC Inference Accelerator on the Kria KV260: Architecture and Interface (v1)
 
-Lathan Price and Arion Stern · Updated November 29, 2026
+Lathan Price and Arion Stern · Updated December 5, 2026
 
 ## Goal
 
@@ -101,7 +101,7 @@ The top-level module, `hdc_top`, exposes one load port for all four memories and
 | `class_out`, `distance_out` | 5, 14  | prediction and its Hamming distance, valid while done         |
 | `cycle_count` | 32     | cycles from go to done (10,384 per sample)                    |
 
-Fixed latencies: memory reads take 1 cycle, the Hamming unit 3 cycles, and the argmin raises its result 26 cycles after the last distance arrives.
+Fixed latencies: memory reads take 1 cycle, the Hamming unit 3 cycles, and the argmin raises its result 27 cycles after the last distance arrives (26 search steps plus the registered result; see `interface.md`).
 
 ## References
 
