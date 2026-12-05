@@ -229,3 +229,51 @@ class ham_scoreboard extends uvm_scoreboard;
       `uvm_error("SB", $sformatf("FAIL: %0d passed, %0d failed", passes, fails))
   endfunction
 endclass
+
+// 8. agent: sequencer + driver + monitor for one interface
+class ham_agent extends uvm_agent;
+  `uvm_component_utils(ham_agent)
+
+  uvm_sequencer #(ham_item) sqr;       // queues items from the sequence for the driver
+  ham_driver                drv;
+  ham_monitor               mon;
+
+  function new(string name, uvm_component parent);
+    super.new(name, parent);
+  endfunction
+
+  function void build_phase(uvm_phase phase);
+    super.build_phase(phase);
+    sqr = uvm_sequencer#(ham_item)::type_id::create("sqr", this);
+    drv = ham_driver::type_id::create("drv", this);
+    mon = ham_monitor::type_id::create("mon", this);
+  endfunction
+
+  // driver pulls items from the sequencer
+  function void connect_phase(uvm_phase phase);
+    drv.seq_item_port.connect(sqr.seq_item_export);
+  endfunction
+endclass
+
+// 9. env: agent + scoreboard, monitor outboxes -> scoreboard inboxes
+class ham_env extends uvm_env;
+  `uvm_component_utils(ham_env)
+
+  ham_agent      agt;
+  ham_scoreboard sb;
+
+  function new(string name, uvm_component parent);
+    super.new(name, parent);
+  endfunction
+
+  function void build_phase(uvm_phase phase);
+    super.build_phase(phase);
+    agt = ham_agent::type_id::create("agt", this);
+    sb  = ham_scoreboard::type_id::create("sb", this);
+  endfunction
+
+  function void connect_phase(uvm_phase phase);
+    agt.mon.in_ap.connect(sb.in_imp);     // inputs  -> prediction
+    agt.mon.out_ap.connect(sb.out_imp);   // results -> comparison
+  endfunction
+endclass
