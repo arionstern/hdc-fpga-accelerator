@@ -84,6 +84,7 @@ All memories have a **1-cycle read latency** and are not cleared by reset.
 | Address              | Name        | Access | Meaning |
 |----------------------|-------------|--------|---------|
 | `0x00000` + f        | FEATURE[f]  | W      | level index of feature f (f = 0..616) in bits [3:0]; written straight into the feature buffer |
+| `0x00400` + w        | PACKED[w]   | W      | levels of features 8w..8w+7 (w = 0..77), 4 bits each, lowest nibble first: `level[8w+i]` in bits `[4*i +: 4]`. Unpacked into the feature buffer at one level per cycle (8 cycles). Word 77 carries only feature 616 |
 | `0x01000` + j        | STAGE[j]    | W      | 32-bit lane j (j = 0..15) of the 512-bit staging word: bits `[32*j +: 32]` |
 | `0x02000`            | LOAD_SEL    | W      | memory to load: 1 = Item (ID), 2 = Continuous Item (level), 3 = Associative (class) |
 | `0x02001`            | LOAD_ADDR   | W      | starting word address `{index, c}` for the next commit |
@@ -96,12 +97,20 @@ All memories have a **1-cycle read latency** and are not cleared by reset.
 
 | Bits    | Field    | Meaning |
 |---------|----------|---------|
-| 0       | done     | sample finished (masked to 0 in the cycle right after GO) |
+| 0       | done     | sample finished (masked to 0 while a GO is pending or in the cycle right after GO) |
 | 1       | busy     | sample in progress |
+| 2       | overrun  | sticky: a PACKED write arrived before the previous word finished unpacking (should always be 0; cleared only by reset) |
 | 12:8    | class    | predicted class, 0..25 |
 | 29:16   | distance | Hamming distance of the winning class |
 
 **Read latency:** 1 cycle (registered on `rd_en`, matching the lab's `memory_map`).
+
+**Packed writes and GO:** PACKED words must be at least 8 cycles apart (one
+level is unpacked per cycle). On the KV260 each AXI4-Lite write takes about
+10 cycles, so back-to-back writes from software are safe; a simulation
+testbench must leave the gap. A GO written while a word is still unpacking is
+held and issued as soon as unpacking finishes, so software can write GO right
+after the last PACKED word.
 
 ### Driver sequence
 
@@ -114,18 +123,28 @@ once, for each memory (ID = 1, level = 2, class = 3):
         write LOAD_COMMIT
     (LOAD_ADDR auto-increments, so chunks land at {i, c} in order)
 
-per sample:
-    for f = 0..616: write FEATURE[f] = level index
+per sample (packed, 78 writes):
+    for w = 0..77:
+        word = 0
+        for i = 0..7: if 8w+i < 617: word |= level[8w+i] << (4*i)
+        write PACKED[w] = word
     write GO = 1
     read STATUS until bit 0 = 1
+    check STATUS bit 2 (overrun) = 0
     class = STATUS[12:8], distance = STATUS[29:16]
     (optional) read CYCLE_COUNT
+
+per sample (unpacked, 617 writes; still supported):
+    for f = 0..616: write FEATURE[f] = level index
+    write GO = 1
+    ...same as above
 ```
 
 Loading all three model memories takes 177,622 writes (once per run). Each
-sample takes 617 feature writes, one GO write, and the STATUS polls.
-Simulated through these ports, all 1,559 samples match the C++ model at
-10,384 cycles each (`tb_mmap.sv`).
+sample takes 78 packed writes (or 617 unpacked), one GO write, and the STATUS
+polls. Simulated through these ports with packed and unpacked samples
+alternating, all 1,559 samples match the C++ model at 10,384 cycles each,
+with overrun = 0.
 
 ## Processing order (`hdc_control`)
 
@@ -204,10 +223,12 @@ Parameters `DEPTH`, `WIDTH`, `ADDR_W`, `RAM_STYLE`.
 
 ## Checks the testbenches enforce
 
-- `hamming_unit`: distance, tags, ordering, `last_out` only with `valid_out`
-  (`tb/tb_hamming_unit.sv`). Latency of 3: checked with two assertions.
-- `distance_argmin`: totals, minimum, tie to lowest class, `clear`
-  (`tb/tb_distance_argmin.sv`). Latency of 27: to add.
-- `hdc_top`: `class_out` and `distance_out` match the golden dump for all
-  1,559 samples, and `cycle_count` = 10,384. Planned.
-- Assertions (planned): `go` is a one-cycle pulse; no `load_en` while `busy`.
+- `hamming_unit`: distance, tags, ordering, `last_out` only with `valid_out`,
+  latency of 3 by assertion (`tb/tb_hamming_unit.sv`, `tb/tb_uvm_hamming.sv`).
+- `distance_argmin`: totals, minimum, tie to lowest class, `clear`, latency
+  of 27 by assertion (`tb/tb_distance_argmin.sv`).
+- `bundler`: majority threshold (308 vs 309 votes), `clear`, encoded chunks
+  against the C++ query vector (`tb/tb_bundler.sv`).
+- `hdc_top`: class and distance match the golden dump for all 1,559 samples
+  with `cycle_count` = 10,384; protocol assertions (`go` is a one-cycle pulse,
+  no load while `busy`, stable outputs while `done`) (`tb/tb_hdc_top.sv`).

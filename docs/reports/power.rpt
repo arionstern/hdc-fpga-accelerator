@@ -1,7 +1,7 @@
 Copyright 1986-2022 Xilinx, Inc. All Rights Reserved. Copyright 2022-2026 Advanced Micro Devices, Inc. All Rights Reserved.
 -------------------------------------------------------------------------------------------------------------------------------------------------
 | Tool Version     : Vivado v.2025.2.1 (win64) Build 6403652 Thu Mar 19 19:48:24 GMT 2026
-| Date             : Thu Dec  3 13:47:57 2026
+| Date             : Sat Dec  5 15:13:38 2026
 | Host             : Lathans-Laptop running 64-bit major release  (build 9200)
 | Command          : report_power -file C:/Users/latha/EEL5721/hdc-fpga-accelerator/docs/reports/power.rpt
 | Design           : design_1_wrapper
@@ -30,14 +30,14 @@ Table of Contents
 ----------
 
 +--------------------------+--------------+
-| Total On-Chip Power (W)  | 2.819        |
+| Total On-Chip Power (W)  | 2.824        |
 | Design Power Budget (W)  | Unspecified* |
 | Power Budget Margin (W)  | NA           |
-| Dynamic (W)              | 2.516        |
+| Dynamic (W)              | 2.521        |
 | Device Static (W)        | 0.303        |
 | Effective TJA (C/W)      | 2.3          |
-| Max Ambient (C)          | 78.5         |
-| Junction Temperature (C) | 31.5         |
+| Max Ambient (C)          | 78.4         |
+| Junction Temperature (C) | 31.6         |
 | Confidence Level         | Medium       |
 | Setting File             | ---          |
 | Simulation Activity File | ---          |
@@ -52,24 +52,24 @@ Table of Contents
 +--------------------------+-----------+----------+-----------+-----------------+
 | On-Chip                  | Power (W) | Used     | Available | Utilization (%) |
 +--------------------------+-----------+----------+-----------+-----------------+
-| Clocks                   |     0.016 |        4 |       --- |             --- |
-| CLB Logic                |     0.017 |    17398 |       --- |             --- |
-|   LUT as Logic           |     0.016 |     5917 |    117120 |            5.05 |
-|   Register               |    <0.001 |     8330 |    234240 |            3.56 |
+| Clocks                   |     0.017 |        4 |       --- |             --- |
+| CLB Logic                |     0.017 |    17548 |       --- |             --- |
+|   LUT as Logic           |     0.016 |     5987 |    117120 |            5.11 |
+|   Register               |    <0.001 |     8378 |    234240 |            3.58 |
 |   LUT as Distributed RAM |    <0.001 |       80 |     57600 |            0.14 |
 |   CARRY8                 |    <0.001 |       18 |     14640 |            0.12 |
 |   LUT as Shift Register  |    <0.001 |        7 |     57600 |            0.01 |
 |   BUFG                   |    <0.001 |        1 |        32 |            3.13 |
 |   Others                 |     0.000 |      119 |       --- |             --- |
 |   F7/F8 Muxes            |     0.000 |       17 |    117120 |            0.01 |
-| Signals                  |     0.015 |    19060 |       --- |             --- |
+| Signals                  |     0.018 |    19190 |       --- |             --- |
 | Block RAM                |     0.020 |       15 |       144 |           10.42 |
 | URAM                     |     0.033 |       24 |        64 |           37.50 |
 | PS8                      |     2.415 |        1 |       --- |             --- |
 | Static Power             |     0.303 |          |           |                 |
 |   PS Static              |     0.000 |          |           |                 |
 |   PL Static              |     0.303 |          |           |                 |
-| Total                    |     2.819 |          |           |                 |
+| Total                    |     2.824 |          |           |                 |
 +--------------------------+-----------+----------+-----------+-----------------+
 
 
@@ -79,7 +79,7 @@ Table of Contents
 +------------------+-------------+-----------+-------------+------------+-------------+-------------+------------+
 | Source           | Voltage (V) | Total (A) | Dynamic (A) | Static (A) | Powerup (A) | Budget (A)  | Margin (A) |
 +------------------+-------------+-----------+-------------+------------+-------------+-------------+------------+
-| Vccint           |       0.720 |     0.227 |       0.138 |      0.090 |       NA    | Unspecified | NA         |
+| Vccint           |       0.720 |     0.235 |       0.145 |      0.090 |       NA    | Unspecified | NA         |
 | Vccint_io        |       0.850 |     0.036 |       0.000 |      0.036 |       NA    | Unspecified | NA         |
 | Vccbram          |       0.850 |     0.004 |       0.002 |      0.002 |       NA    | Unspecified | NA         |
 | Vccaux           |       1.800 |     0.075 |       0.000 |      0.075 |       NA    | Unspecified | NA         |
@@ -166,12 +166,12 @@ Table of Contents
 +-----------------------+-----------+
 | Name                  | Power (W) |
 +-----------------------+-----------+
-| design_1_wrapper      |     2.516 |
-|   design_1_i          |     2.516 |
+| design_1_wrapper      |     2.521 |
+|   design_1_i          |     2.521 |
 |     axi_smc           |     0.005 |
 |       inst            |     0.005 |
-|     hdc_0             |     0.096 |
-|       inst            |     0.096 |
+|     hdc_0             |     0.101 |
+|       inst            |     0.101 |
 |     zynq_ultra_ps_e_0 |     2.415 |
 |       U0              |     2.415 |
 +-----------------------+-----------+

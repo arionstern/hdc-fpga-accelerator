@@ -1,7 +1,7 @@
 Copyright 1986-2022 Xilinx, Inc. All Rights Reserved. Copyright 2022-2026 Advanced Micro Devices, Inc. All Rights Reserved.
 ---------------------------------------------------------------------------------------------------------------------------------------------
 | Tool Version : Vivado v.2025.2.1 (win64) Build 6403652 Thu Mar 19 19:48:24 GMT 2026
-| Date         : Thu Dec  3 13:47:52 2026
+| Date         : Sat Dec  5 15:13:33 2026
 | Host         : Lathans-Laptop running 64-bit major release  (build 9200)
 | Command      : report_utilization -hierarchical -file C:/Users/latha/EEL5721/hdc-fpga-accelerator/docs/reports/utilization_hier.rpt
 | Design       : design_1_wrapper
@@ -22,25 +22,25 @@ Table of Contents
 +---------------------------------------------------+-------------------------------------------------------------------+------------+------------+---------+------+------+--------+--------+------+------------+
 |                      Instance                     |                               Module                              | Total LUTs | Logic LUTs | LUTRAMs | SRLs |  FFs | RAMB36 | RAMB18 | URAM | DSP Blocks |
 +---------------------------------------------------+-------------------------------------------------------------------+------------+------------+---------+------+------+--------+--------+------+------------+
-| design_1_wrapper                                  |                                                             (top) |       6004 |       5917 |      80 |    7 | 8330 |     14 |      2 |   24 |          0 |
-|   design_1_i                                      |                                                          design_1 |       6004 |       5917 |      80 |    7 | 8330 |     14 |      2 |   24 |          0 |
-|     hdc_0                                         |                                                  design_1_hdc_0_0 |       5238 |       5153 |      80 |    5 | 7426 |     14 |      2 |   24 |          0 |
-|       inst                                        |                                    design_1_hdc_0_0_pipeline_v1_0 |       5238 |       5153 |      80 |    5 | 7426 |     14 |      2 |   24 |          0 |
-|         pipeline_slave_lite_v1_0_S00_AXI_inst     |                 design_1_hdc_0_0_pipeline_slave_lite_v1_0_S00_AXI |       5238 |       5153 |      80 |    5 | 7426 |     14 |      2 |   24 |          0 |
+| design_1_wrapper                                  |                                                             (top) |       6074 |       5987 |      80 |    7 | 8378 |     14 |      2 |   24 |          0 |
+|   design_1_i                                      |                                                          design_1 |       6074 |       5987 |      80 |    7 | 8378 |     14 |      2 |   24 |          0 |
+|     hdc_0                                         |                                                  design_1_hdc_0_0 |       5309 |       5224 |      80 |    5 | 7474 |     14 |      2 |   24 |          0 |
+|       inst                                        |                                    design_1_hdc_0_0_pipeline_v1_0 |       5309 |       5224 |      80 |    5 | 7474 |     14 |      2 |   24 |          0 |
+|         pipeline_slave_lite_v1_0_S00_AXI_inst     |                 design_1_hdc_0_0_pipeline_slave_lite_v1_0_S00_AXI |       5309 |       5224 |      80 |    5 | 7474 |     14 |      2 |   24 |          0 |
 |           (pipeline_slave_lite_v1_0_S00_AXI_inst) |                 design_1_hdc_0_0_pipeline_slave_lite_v1_0_S00_AXI |         14 |         14 |       0 |    0 |  113 |      0 |      0 |    0 |          0 |
-|           U_WRAPPER                               |                                          design_1_hdc_0_0_wrapper |       5224 |       5139 |      80 |    5 | 7313 |     14 |      2 |   24 |          0 |
-|             U_USER_APP                            |                                         design_1_hdc_0_0_user_app |       5224 |       5139 |      80 |    5 | 7313 |     14 |      2 |   24 |          0 |
-|               (U_USER_APP)                        |                                         design_1_hdc_0_0_user_app |        103 |        103 |       0 |    0 | 1090 |      0 |      0 |    0 |          0 |
-|               u_hdc_top                           |                                          design_1_hdc_0_0_hdc_top |       5121 |       5036 |      80 |    5 | 6223 |     14 |      2 |   24 |          0 |
+|           U_WRAPPER                               |                                          design_1_hdc_0_0_wrapper |       5295 |       5210 |      80 |    5 | 7361 |     14 |      2 |   24 |          0 |
+|             U_USER_APP                            |                                         design_1_hdc_0_0_user_app |       5294 |       5209 |      80 |    5 | 7361 |     14 |      2 |   24 |          0 |
+|               (U_USER_APP)                        |                                         design_1_hdc_0_0_user_app |        176 |        176 |       0 |    0 | 1138 |      0 |      0 |    0 |          0 |
+|               u_hdc_top                           |                                          design_1_hdc_0_0_hdc_top |       5118 |       5033 |      80 |    5 | 6223 |     14 |      2 |   24 |          0 |
 |                 (u_hdc_top)                       |                                          design_1_hdc_0_0_hdc_top |          4 |          4 |       0 |    0 |  512 |      0 |      0 |    0 |          0 |
 |                 bundler_inst                      |                                          design_1_hdc_0_0_bundler |       3584 |       3584 |       0 |    0 | 5120 |      0 |      0 |    0 |          0 |
 |                 class_mem                         |                    design_1_hdc_0_0_vector_memory__parameterized2 |        738 |        738 |       0 |    0 |    0 |      7 |      1 |    0 |          0 |
-|                 distance_argmin_inst              |                                  design_1_hdc_0_0_distance_argmin |        282 |        282 |       0 |    0 |  392 |      0 |      0 |    0 |          0 |
+|                 distance_argmin_inst              |                                  design_1_hdc_0_0_distance_argmin |        263 |        263 |       0 |    0 |  392 |      0 |      0 |    0 |          0 |
 |                 feature_buf                       |                                    design_1_hdc_0_0_vector_memory |         94 |         14 |      80 |    0 |    4 |      0 |      0 |    0 |          0 |
 |                 hamming_unit_inst                 |                                     design_1_hdc_0_0_hamming_unit |         81 |         76 |       0 |    5 |  109 |      0 |      0 |    0 |          0 |
-|                 hdc_control_inst                  |                                      design_1_hdc_0_0_hdc_control |        333 |        333 |       0 |    0 |   86 |      0 |      0 |    0 |          0 |
-|     axi_smc                                       |                                                design_1_axi_smc_0 |        755 |        754 |       0 |    1 |  871 |      0 |      0 |    0 |          0 |
-|       inst                                        |                                        design_1_axi_smc_0_bd_afc3 |        755 |        754 |       0 |    1 |  871 |      0 |      0 |    0 |          0 |
+|                 hdc_control_inst                  |                                      design_1_hdc_0_0_hdc_control |        347 |        347 |       0 |    0 |   86 |      0 |      0 |    0 |          0 |
+|     axi_smc                                       |                                                design_1_axi_smc_0 |        754 |        753 |       0 |    1 |  871 |      0 |      0 |    0 |          0 |
+|       inst                                        |                                        design_1_axi_smc_0_bd_afc3 |        754 |        753 |       0 |    1 |  871 |      0 |      0 |    0 |          0 |
 |         s00_entry_pipeline                        |                  design_1_axi_smc_0_s00_entry_pipeline_imp_USCCV8 |        696 |        696 |       0 |    0 |  677 |      0 |      0 |    0 |          0 |
 |           s00_mmu                                 |                               design_1_axi_smc_0_bd_afc3_s00mmu_0 |        227 |        227 |       0 |    0 |  273 |      0 |      0 |    0 |          0 |
 |             inst                                  |                             design_1_axi_smc_0_sc_mmu_v1_0_16_top |        227 |        227 |       0 |    0 |  273 |      0 |      0 |    0 |          0 |
@@ -51,7 +51,7 @@ Table of Contents
 |           s00_si_converter                        |                               design_1_axi_smc_0_bd_afc3_s00sic_0 |        465 |        465 |       0 |    0 |  364 |      0 |      0 |    0 |          0 |
 |             inst                                  |                    design_1_axi_smc_0_sc_si_converter_v1_0_16_top |        465 |        465 |       0 |    0 |  364 |      0 |      0 |    0 |          0 |
 |               gen_axilite_conv.axilite_conv_inst  |           design_1_axi_smc_0_sc_si_converter_v1_0_16_axilite_conv |        464 |        464 |       0 |    0 |  360 |      0 |      0 |    0 |          0 |
-|         s00_nodes                                 |                           design_1_axi_smc_0_s00_nodes_imp_Y7M43I |         40 |         40 |       0 |    0 |  155 |      0 |      0 |    0 |          0 |
+|         s00_nodes                                 |                           design_1_axi_smc_0_s00_nodes_imp_Y7M43I |         39 |         39 |       0 |    0 |  155 |      0 |      0 |    0 |          0 |
 +---------------------------------------------------+-------------------------------------------------------------------+------------+------------+---------+------+------+--------+--------+------+------------+
 * Note: The sum of lower-level cells may be larger than their parent cells total, due to cross-hierarchy LUT combining
 
