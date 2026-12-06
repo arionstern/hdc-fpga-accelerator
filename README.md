@@ -147,14 +147,16 @@ of corrections, so it effectively retrains twice.
 | Agreement with the C++ model                 | 1,559 / 1,559 (class and distance) | |
 | Test accuracy                                | 87.17%             |                 |
 | Per sample, total (617 level writes + GO + done) | 166.6 µs       | **92×**         |
-| Per sample, total, packed levels (78 writes + GO + done) | TODO µs | **TODO×** |
+| Per sample, total, packed levels (78 writes + GO + done) | 112.5 µs | **137×** |
 | Per sample, hardware only (GO → done)        | 104.4 µs (10,384 cycles) | **147×**  |
 | Model load (once)                            | 21.4 ms            |                 |
 
-Measured on the board by `sw/fpga/main.cpp` (log:
-`sw/results/fpga_d8192/run.log`). The total time is the end-to-end cost per
-classification; the difference from hardware-only (about 62 µs) is the Arm
-writing the 617 levels one register at a time. Simulation (`tb/tb_hdc_top.sv`)
+Measured on the board by `sw/fpga/main.cpp` (logs:
+`sw/results/fpga_d8192/run.log`, and `sw/results/fpga_d8192_packed/run.log`
+for the packed bitstream, which runs both paths in one job). The total time is
+the end-to-end cost per classification; the difference from hardware-only is
+the Arm writing the levels: about 62 µs for 617 one-level writes, about 8 µs
+for 78 packed writes (8 levels per word). Simulation (`tb/tb_hdc_top.sv`)
 also matches the C++ on all 1,559 samples at 10,384 cycles each.
 
 Post-route (`docs/reports/`): 6,074 LUTs (5.2%), 8,378 FFs (3.6%), 15 BRAM,
