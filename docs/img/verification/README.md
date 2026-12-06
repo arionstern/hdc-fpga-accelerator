@@ -13,3 +13,6 @@ Candidates for the slides. Cropped report figures: `../coverage_imc.png`, `../wa
 | wave_sample0_done.png | sample 0 (A, correct): outputs match the dump at done, cycle_count 10,384 |
 | wave_back_to_back_samples.png | samples 0-2 back to back: done, reload, go |
 | wave_sample2_misclassified.png | sample 2 (B classified as E): hardware matches the C++ mistake |
+| uvm_pass.png | UVM bench for hamming_unit (tb_uvm_hamming): 1,000 random inputs, PASS, 0 UVM errors |
+| uvm_fail_demo.png | same bench with a deliberate +1 bug in the reference model: scoreboard flags all 1,000 (FAIL), proving it checks |
+| uvm_simvision_tree_wave.png | SimVision: UVM component tree (uvm_test_top/env/agt/drv/mon/sqr/sb) + hamming_unit waveform: one random input per clock, results 3 clocks later (class_index 24 in, 24 out, distance 240) |
