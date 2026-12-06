@@ -73,8 +73,8 @@
 
 <path d="M200 547V588" class="ln" marker-end="url(#a)"/>
 <path d="M270 588V547" class="ln" marker-end="url(#a)"/>
-<text x="285" y="563" class="m">↑ get_next_item / item_done</text>
-<text x="285" y="581" class="m">↓ req (ham_item)</text>
+<text x="285" y="563" class="m">drv.seq_item_port ↔ sqr.seq_item_export</text>
+<text x="285" y="581" class="m">↑ get_next_item / item_done   ↓ req (ham_item)</text>
 
 <rect x="650" y="590" width="250" height="88" rx="8" fill="#e1f5ee" stroke="#0f6e56"/>
 <text x="666" y="615" class="t">mon : ham_monitor</text>
@@ -82,9 +82,9 @@
 <text x="666" y="658" class="s">never drives; packs items</text>
 
 <path d="M900 612H1058" class="ln" marker-end="url(#a)"/><path d="M900 640H1058" class="ln" marker-end="url(#a)"/><path d="M900 668H1058" class="ln" marker-end="url(#a)"/>
-<text x="924" y="607" class="m">in_ap: ham_item</text>
-<text x="924" y="635" class="m" style="font-size:12px">out_ap: ham_result</text>
-<text x="924" y="663" class="m">rst_ap: bit</text>
+<text x="924" y="607" class="m" style="font-size:11.5px">in_ap → in_imp</text>
+<text x="924" y="635" class="m" style="font-size:11.5px">out_ap → out_imp</text>
+<text x="924" y="663" class="m" style="font-size:11.5px">rst_ap → rst_imp</text>
 
 <rect x="1060" y="455" width="460" height="235" rx="8" fill="#faece7" stroke="#993c1d"/>
 <text x="1076" y="480" class="t">sb : ham_scoreboard (reference model)</text>
