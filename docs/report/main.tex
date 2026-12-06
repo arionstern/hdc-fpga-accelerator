@@ -81,7 +81,9 @@ software reference bit for bit. The main contributions are:
   \item A pipelined inference datapath that processes 512 hypervector
         bits per cycle, with item memory stored in UltraRAM.
   \item Bit-exact verification against the C++ reference on all
-        1{,}559 ISOLET test samples, in simulation and on hardware.
+        1{,}559 ISOLET test samples, in simulation and on hardware, with
+        functional and code coverage and a constrained-random UVM
+        testbench that includes random mid-stream resets.
   \item A $147\times$ compute and $92\times$ end-to-end speedup over the
         embedded ARM baseline.
   \item A performance, resource, power, and scalability analysis that
@@ -341,8 +343,8 @@ because STATUS also holds the busy bit and the previous result.
 All testbenches are self-checking SystemVerilog and compute their expected
 results independently of the RTL, either from the operation's definition
 or from the C++ golden dump, so a misunderstanding in the design cannot be
-copied into its checker. All testbenches pass in both Questa and Cadence
-Xcelium; functional and code coverage were collected in Xcelium and
+copied into its checker. All directed testbenches pass in both Questa and
+Cadence Xcelium, and a UVM testbench runs in Xcelium; functional and code coverage were collected in Xcelium and
 analyzed in Cadence IMC.
 
 \subsection{Unit-Level Testbenches}
@@ -379,6 +381,7 @@ tb\_hamming\_unit   & popcount definition  & 1{,}569 \\
 tb\_distance\_argmin & running totals       & 2{,}025 samples \\
 tb\_bundler          & threshold + C++ query & 83 chunks \\
 tb\_hdc\_top         & C++ golden dump      & 1{,}559 samples \\
+tb\_uvm\_hamming (UVM) & popcount model     & 2{,}964 results \\
 \hline
 \end{tabular}
 \end{table}
@@ -458,6 +461,45 @@ same wrong answer, as bit-exact agreement requires.
 \texttt{pred} and \texttt{hamming}, including the misclassification. The testbench loads the next sample's expected values one
 clock after \texttt{done}.}
 \label{fig:wave}
+\end{figure*}
+
+\subsection{UVM Testbench}
+To show that the verification scales beyond directed tests, the Hamming
+unit was also verified with a Universal Verification Methodology (UVM)
+testbench, \emph{tb\_uvm\_hamming}, run in Xcelium (Fig.~\ref{fig:uvm}).
+A sequence generates constrained-random items (two random 512-bit chunks,
+a class index below 26, and a last flag), and a driver applies one per
+clock through a virtual interface. A passive monitor samples the DUT's
+pins on every clock edge and broadcasts what it saw through three
+analysis ports: inputs accepted, results produced, and reset. The
+scoreboard is the reference model: for each input it predicts
+$\operatorname{popcount}(S \oplus C)$ and the passed-through class index
+and last flag and queues the prediction, and each result is compared with
+the oldest prediction, so the check needs no knowledge of the pipeline
+latency. Because the monitor reports what the DUT actually received
+rather than what the driver intended, a driver bug cannot be mistaken for
+a DUT bug.
+
+Two tests reuse the same environment. \emph{ham\_test} streams 1{,}000
+random items back to back, and all 1{,}000 results matched.
+\emph{ham\_reset\_test} streams 2{,}000 items while pulsing the synchronous
+reset ten times at random points for one to three cycles; on each reset
+the scoreboard discards the predictions still in flight, so any result
+that leaked out of a cleared pipeline, or any input lost after reset,
+would be reported. All 1{,}964 results matched: 16 inputs arrived during
+reset and were correctly ignored, and 20 in-flight inputs (two per pulse)
+were correctly dropped. Adding the reset test required no change to the
+driver, sequence, or environment, only a new test class selected at run
+time with \texttt{+UVM\_TESTNAME}. As with the directed testbenches, the
+checker was confirmed to fail on an injected error: offsetting the
+reference model by one made all 1{,}000 comparisons fail.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{uvm_architecture}
+\caption{UVM testbench for the Hamming unit: phases, the role of each
+component, and the transactions, ports, and pins that connect them.}
+\label{fig:uvm}
 \end{figure*}
 
 \subsection{On-Board Validation}
