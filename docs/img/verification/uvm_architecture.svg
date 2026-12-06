@@ -1,0 +1,134 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1040" viewBox="0 0 1600 1040" font-family="Segoe UI, Arial, sans-serif">
+<defs>
+<marker id="a" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M1 1L9 5L1 9z" fill="#333"/></marker>
+<style>
+.t{font-size:17px;font-weight:600;fill:#1b1b1b}
+.s{font-size:13.5px;fill:#333}
+.m{font-size:13px;fill:#0b4f8a;font-family:Consolas, monospace}
+.h{font-size:15px;font-weight:600;fill:#444}
+.ln{stroke:#333;stroke-width:1.4;fill:none}
+</style>
+</defs>
+<rect width="1600" height="1040" fill="#fff"/>
+<text x="40" y="38" style="font-size:22px;font-weight:600;fill:#111">UVM testbench for hamming_unit (tb_uvm_hamming.sv)</text>
+
+<!-- phases -->
+<g>
+<rect x="40" y="62" width="365" height="92" rx="8" fill="#f1efe8" stroke="#888"/>
+<text x="56" y="88" class="t">1. build_phase (top-down)</text>
+<text x="56" y="112" class="s">every component creates its children</text>
+<text x="56" y="132" class="s">drv, mon, test: config_db get("vif")</text>
+<rect x="425" y="62" width="365" height="92" rx="8" fill="#f1efe8" stroke="#888"/>
+<text x="441" y="88" class="t">2. connect_phase</text>
+<text x="441" y="112" class="s">agt: drv.seq_item_port → sqr</text>
+<text x="441" y="132" class="s">env: mon in/out/rst_ap → sb imps</text>
+<rect x="810" y="62" width="365" height="92" rx="8" fill="#e1f5ee" stroke="#1d9e75"/>
+<text x="826" y="88" class="t">3. run_phase (sim time passes)</text>
+<text x="826" y="112" class="s">test: raise objection, wait rst = 0,</text>
+<text x="826" y="132" class="s">seq.start, 10 clk drain, drop objection</text>
+<rect x="1195" y="62" width="365" height="92" rx="8" fill="#f1efe8" stroke="#888"/>
+<text x="1211" y="88" class="t">4. report_phase</text>
+<text x="1211" y="112" class="s">sb: leftover predictions = failures</text>
+<text x="1211" y="132" class="s">prints PASS / FAIL, UVM error count</text>
+<path d="M405 108h18" class="ln" marker-end="url(#a)"/><path d="M790 108h18" class="ln" marker-end="url(#a)"/><path d="M1175 108h18" class="ln" marker-end="url(#a)"/>
+</g>
+
+<!-- UVM side -->
+<rect x="40" y="180" width="1520" height="540" rx="14" fill="#fafafa" stroke="#666" stroke-dasharray="6 4"/>
+<text x="60" y="204" class="h">UVM classes (created by run_test, live inside uvm_test_top)</text>
+
+<rect x="70" y="220" width="330" height="100" rx="8" fill="#eeedfe" stroke="#534ab7"/>
+<text x="86" y="245" class="t">ham_seq (object)</text>
+<text x="86" y="268" class="s">body(): 1000× create ham_item,</text>
+<text x="86" y="288" class="s">start_item → randomize() → finish_item</text>
+<text x="86" y="308" class="s">constraint: tx_class_index &lt; 26</text>
+
+<rect x="600" y="220" width="420" height="100" rx="8" fill="#eeedfe" stroke="#534ab7"/>
+<text x="616" y="245" class="t">uvm_test_top : ham_test</text>
+<text x="616" y="268" class="s">builds env; holds the run open (objection)</text>
+<text x="616" y="288" class="s">ham_reset_test (extends it): also pulses</text>
+<text x="616" y="308" class="s">hif.rst 10× at random times (fork…join)</text>
+<path d="M598 262H404" class="ln" marker-end="url(#a)"/>
+<text x="500" y="254" class="m" text-anchor="middle">seq.start(sqr)</text>
+
+
+<text x="250" y="342" class="m">ham_item {tx_sample_chunk[511:0], tx_class_chunk[511:0],</text>
+<text x="250" y="360" class="m">          tx_class_index[4:0], tx_last}</text>
+
+<rect x="70" y="378" width="1470" height="326" rx="12" fill="#fff" stroke="#888"/>
+<text x="1522" y="400" class="h" text-anchor="end">env : ham_env — builds agt + sb, connects mon → sb</text>
+
+<rect x="90" y="415" width="825" height="275" rx="10" fill="#f4fbf8" stroke="#1d9e75"/>
+<path d="M235 320V453" class="ln" marker-end="url(#a)"/><text x="898" y="438" class="h" text-anchor="end">agt : ham_agent — builds sqr, drv, mon; connects drv ↔ sqr</text>
+
+<rect x="110" y="455" width="250" height="90" rx="8" fill="#e1f5ee" stroke="#0f6e56"/>
+<text x="126" y="480" class="t">sqr : uvm_sequencer</text>
+<text x="126" y="503" class="s">queues items from the sequence,</text>
+<text x="126" y="523" class="s">gives one to drv when it asks</text>
+
+<rect x="110" y="590" width="250" height="88" rx="8" fill="#e1f5ee" stroke="#0f6e56"/>
+<text x="126" y="615" class="t">drv : ham_driver</text>
+<text x="126" y="638" class="s">item → pins at each posedge;</text>
+<text x="126" y="658" class="s">valid_in = 0 when no item</text>
+
+<path d="M200 547V588" class="ln" marker-end="url(#a)"/>
+<path d="M270 588V547" class="ln" marker-end="url(#a)"/>
+<text x="285" y="563" class="m">↑ get_next_item / item_done</text>
+<text x="285" y="581" class="m">↓ req (ham_item)</text>
+
+<rect x="650" y="590" width="250" height="88" rx="8" fill="#e1f5ee" stroke="#0f6e56"/>
+<text x="666" y="615" class="t">mon : ham_monitor</text>
+<text x="666" y="638" class="s">samples pins every posedge,</text>
+<text x="666" y="658" class="s">never drives; packs items</text>
+
+<path d="M900 612H1058" class="ln" marker-end="url(#a)"/><path d="M900 640H1058" class="ln" marker-end="url(#a)"/><path d="M900 668H1058" class="ln" marker-end="url(#a)"/>
+<text x="924" y="607" class="m">in_ap: ham_item</text>
+<text x="924" y="635" class="m" style="font-size:12px">out_ap: ham_result</text>
+<text x="924" y="663" class="m">rst_ap: bit</text>
+
+<rect x="1060" y="455" width="460" height="235" rx="8" fill="#faece7" stroke="#993c1d"/>
+<text x="1076" y="480" class="t">sb : ham_scoreboard (reference model)</text>
+<text x="1076" y="506" class="s">write_in:  expected distance = $countones(a ^ b),</text>
+<text x="1076" y="526" class="s">                 index and last pass through → push on queue</text>
+<text x="1076" y="552" class="s">write_out: pop oldest prediction, compare all 3 (===)</text>
+<text x="1076" y="572" class="s">                 match → passes++, else uvm_error, fails++</text>
+<text x="1076" y="598" class="s">write_rst: reset hit → empty the queue (inputs dropped)</text>
+<text x="1076" y="624" class="s">in-order queue lines results up with their inputs</text>
+<text x="1076" y="644" class="s">without needing to know the latency</text>
+<text x="1076" y="670" class="s">ham_result {rx_distance, rx_class_index, rx_last}</text>
+
+<!-- top module -->
+<rect x="40" y="745" width="1520" height="275" rx="14" fill="#fff" stroke="#666" stroke-dasharray="6 4"/>
+<text x="280" y="769" class="h">tb_uvm_hamming (plain top module: real hardware signals)</text>
+
+<path d="M235 680V788" class="ln" marker-end="url(#a)"/>
+<text x="250" y="738" class="m">valid_in=1, sample_chunk, class_chunk, class_index_in, last_in</text>
+<path d="M770 788V680" class="ln" marker-end="url(#a)"/>
+
+<rect x="110" y="790" width="800" height="90" rx="8" fill="#faeeda" stroke="#854f0b"/>
+<text x="126" y="815" class="t">hif : ham_if (one interface instance; drv/mon hold it as "virtual ham_if vif")</text>
+<text x="126" y="840" class="s">in:  valid_in, sample_chunk, class_chunk, class_index_in, last_in, rst</text>
+<text x="126" y="862" class="s">out: valid_out, distance, class_index_out, last_out        (mon reads all of them)</text>
+
+<path d="M300 882V928" class="ln" marker-end="url(#a)"/>
+<text x="312" y="910" class="m">inputs + rst</text>
+<path d="M600 928V882" class="ln" marker-end="url(#a)"/>
+<text x="612" y="910" class="m">outputs, 3 clk later</text>
+
+<rect x="110" y="930" width="800" height="75" rx="8" fill="#e6f1fb" stroke="#185fa5"/>
+<text x="126" y="955" class="t">dut : hamming_unit (design under test)</text>
+<text x="126" y="980" class="s">xor 512-bit chunks → popcount 8 slices → sum; valid/last/index delayed to match</text>
+
+<rect x="960" y="790" width="560" height="90" rx="8" fill="#f1efe8" stroke="#888"/>
+<text x="976" y="815" class="t">clock and reset</text>
+<text x="976" y="840" class="s">always #5 clk = ~clk  → 10 ns clock</text>
+<text x="976" y="862" class="s">hif.rst = 1 for 3 clk, then 0 (reset test re-pulses it)</text>
+
+<rect x="960" y="930" width="560" height="75" rx="8" fill="#f1efe8" stroke="#888"/>
+<text x="976" y="955" class="t">initial block</text>
+<text x="976" y="980" class="s">config_db::set("vif", hif) → run_test("ham_test") starts phases</text>
+
+<path d="M1520 967H1545V724" class="ln" stroke-dasharray="5 4" marker-end="url(#a)"/>
+<text x="1530" y="737" class="m" text-anchor="end">vif via config_db → test, drv, mon</text>
+<text x="785" y="738" class="m">all pins, every posedge</text>
+</svg>
