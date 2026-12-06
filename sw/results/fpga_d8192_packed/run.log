@@ -1,0 +1,21 @@
+Data: 1559 samples, 167168 model words
+Sample 0: label 0, expected class 0, expected distance 1468, first levels 3 6 6
+Item[0] top lane: 0x6b8b4567 (should be the first 8 hex chars of im.txt line 1)
+STATUS after programming: 0x0
+Model loaded in 21.3537 ms
+
+== Unpacked levels (617 writes + GO) ==
+Matches C++: 1559 of 1559
+Accuracy: 87.1713 %
+Avg per sample, levels + GO + poll: 166.535 us (speedup 92.473x)
+Avg per sample, GO + poll only:      104.371 us (speedup 147.55x)
+Samples with STATUS overrun set: 0
+
+== Packed levels (78 writes + GO) ==
+Matches C++: 1559 of 1559
+Accuracy: 87.1713 %
+Avg per sample, levels + GO + poll: 112.582 us (speedup 136.789x)
+Avg per sample, GO + poll only:      104.441 us (speedup 147.451x)
+Samples with STATUS overrun set: 0
+
+BOARD TEST PASS
