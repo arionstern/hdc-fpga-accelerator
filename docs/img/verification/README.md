@@ -19,3 +19,4 @@ Candidates for the slides. Cropped report figures: `../coverage_imc.png`, `../wa
 | uvm_architecture.png (.svg source) | UVM bench block diagram: phases, each component's job, and exactly what passes between them (items, ports, pins, vif) |
 | uvm_reset_test_pass.png | ham_reset_test: 2,000 items with 10 random mid-stream resets; 20 in-flight inputs correctly dropped, 1,964/1,964 PASS |
 | uvm_reset_waveform.png | ham_reset_test waveform: 3-clk rst pulse at 8,375 ns mid-stream; valid_out drops (2 in-flight inputs wiped), driver keeps sending, results resume ~5 clk later |
+| tb_user_app_architecture.png (.svg source) | tb_user_app block diagram: test flow, register map decode, packed vs unpacked paths, deferred GO timeline, checks |

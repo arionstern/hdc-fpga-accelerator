@@ -232,3 +232,11 @@ Parameters `DEPTH`, `WIDTH`, `ADDR_W`, `RAM_STYLE`.
 - `hdc_top`: class and distance match the golden dump for all 1,559 samples
   with `cycle_count` = 10,384; protocol assertions (`go` is a one-cycle pulse,
   no load while `busy`, stable outputs while `done`) (`tb/tb_hdc_top.sv`).
+- `user_app`: the full software path through the mmap ports (model load via
+  STAGE/LOAD_SEL/LOAD_ADDR/COMMIT, then GO and STATUS polling) for all 1,559
+  samples, alternating PACKED (78 writes 8 cycles apart, GO on the cycle
+  after the last word, so it is deferred) and FEATURE (617 writes); checks
+  class, distance, `CYCLE_COUNT` = 10,384, overrun = 0, that `done` reads 0
+  right after GO (no stale result), and by assertion that nothing is
+  written while `busy`; a final directed check writes two PACKED words 2
+  cycles apart and expects the sticky overrun bit (`tb/tb_user_app.sv`).
