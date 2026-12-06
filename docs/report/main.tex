@@ -42,7 +42,8 @@ argmin search, storing item memories in UltraRAM and block RAM. Software on the 
 communicates with the accelerator through an AXI4-Lite memory map. The hardware matches the C++
 reference bit-exactly on all 1{,}559 test samples (87.17\% accuracy) and completes each inference in
 10{,}384 cycles (104.4~$\mu$s at 100~MHz), a $147\times$ compute speedup and $92\times$
-end-to-end speedup over the ARM software baseline. The accelerator uses 5.1\% of LUTs, 37.5\% of
+end-to-end speedup over the ARM software baseline ($137\times$ end-to-end with packed level
+transfers). The accelerator uses 5.2\% of LUTs, 37.5\% of
 UltraRAM, and no DSP blocks, and meets timing with 4.1~ns of slack. We further analyze the
 performance bottlenecks, power and energy efficiency, and scalability of the design.
 \end{abstract}
@@ -85,7 +86,9 @@ software reference bit for bit. The main contributions are:
         embedded ARM baseline.
   \item A performance, resource, power, and scalability analysis that
         identifies host I/O as the end-to-end bottleneck.
-        \TODO{(L) add a bullet for level packing / W=1024 if they land}
+  \item A packed level-transfer interface that reduces per-sample host
+        writes from 617 to 78, lowering end-to-end latency to
+        112.5~$\mu$s ($137\times$ over the baseline).
 \end{itemize}
 
 Section~\ref{sec:bg} reviews HDC and the VoiceHD model.
@@ -175,8 +178,12 @@ Fig.~\ref{fig:block} shows the accelerator. Because 8192-bit operations
 are impractical in a single cycle, each hypervector is split into 16
 chunks of $W=512$ bits and the datapath processes one chunk per cycle.
 The ARM performs quantization in software and writes the 617 level
-indices to the accelerator. The accelerator then encodes the sample
-\eqref{eq:encode} and classifies it \eqref{eq:classify}.
+indices to the accelerator. The accelerator then processes the sample one
+chunk at a time: it encodes chunk $c$ of $S$ \eqref{eq:encode}, compares
+it with chunk $c$ of all 26 class vectors, and accumulates partial Hamming
+distances, selecting the class \eqref{eq:classify} after the last chunk.
+Because only one chunk of $S$ exists at any time, the bundler needs 512
+counters rather than 8{,}192.
 
 \begin{figure*}[t]
 \centering
@@ -209,15 +216,20 @@ Feature levels ($q$)      & 617           & 4   & 80 LUTRAM \\
 \end{table}
 
 \subsection{Encoding and Bundling}
-During encoding the controller iterates over features $f$ and chunks $c$.
+For each chunk $c$, the controller steps through all 617 features $f$.
 It reads $q_f$, then $\mathit{ID}_f[c]$ and $\mathit{LVL}_{q_f}[c]$, and
 the bundler adds the 512 XORed bits into 512 parallel counters. To make
 the majority test free, each 10-bit counter is preloaded with 203, so a
 count of more than 308 of the 617 votes sets the counter's most
 significant bit (because $203 + 309 = 512$). The sample chunk is read
 directly from the 512 MSBs, and no comparators are needed.
-\TODO{(L) note the hold register that captures the encoded chunk, and how
-encoding of all 16 chunks is ordered (feature-major vs chunk-major).}
+Feature reads are pipelined: the controller issues the address of $q_f$
+in one cycle, and in the next cycle uses $q_f$ to address
+$\mathit{LVL}_{q_f}[c]$ while reading $\mathit{ID}_f[c]$, so one feature
+enters the bundler per cycle after a two-cycle fill. Once the last
+feature has drained into the counters, the 512 MSBs are copied into a
+hold register, which presents a stable sample chunk to the Hamming unit
+for the 26 class comparisons that follow.
 
 \subsection{Hamming Distance and Argmin}
 The Hamming unit XORs a sample chunk with a class chunk and counts the
@@ -235,16 +247,26 @@ class index.
 \end{figure*}
 
 \subsection{Control and Cycle Budget}
-\TODO{(L) FSM states (IDLE, CLEAR, ENCODE, DRAIN, CAPTURE, CLASSIFY,
-WAIT\_RESULT, DONE) and what each does.} One inference takes
+An eight-state controller sequences each inference. From \textsc{Idle} or
+\textsc{Done}, GO starts a run. For each of the 16 chunks, the controller
+passes through \textsc{Clear} (reset the bundler counters, 1 cycle),
+\textsc{Encode} (one feature per cycle, 617 cycles), \textsc{Drain} (let
+the two-cycle memory pipeline empty, 2 cycles), \textsc{Capture} (latch
+the sample chunk into the hold register, 1 cycle), and \textsc{Classify}
+(read one class chunk per cycle, 26 cycles). After the last chunk,
+\textsc{Wait\_Result} lets the final class reads pass through the
+three-stage Hamming unit and waits for the 27-cycle argmin result, then
+enters \textsc{Done}. One inference therefore takes
 \begin{equation}
-  \underbrace{617\times16}_{\text{encode}}
-  + \underbrace{26\times16}_{\text{classify}}
-  + \underbrace{96}_{\text{fill/drain + search}}
+  16\times\big(\underbrace{1}_{\text{clear}}
+  + \underbrace{617}_{\text{encode}}
+  + \underbrace{2}_{\text{drain}}
+  + \underbrace{1}_{\text{capture}}
+  + \underbrace{26}_{\text{classify}}\big)
+  + \underbrace{32}_{\text{result}}
   = 10{,}384\ \text{cycles},
 \end{equation}
-or 103.8~$\mu$s at 100~MHz. Encoding is 95\% of the total.
-\TODO{(L) split the 96 cycles: pipeline fill/drain vs the 27-step argmin.}
+or 103.8~$\mu$s at 100~MHz. Encoding accounts for 95\% of the total.
 
 \subsection{System Integration}
 The accelerator is packaged as a Vivado IP and connected to the Zynq
@@ -257,6 +279,17 @@ summarizes that memory map. Wide 512-bit model vectors are written as 16
 auto-increments the target address. The whole design runs from the
 100~MHz PL0 clock.
 
+To reduce per-sample I/O, a second window at \texttt{0x00400}$+w$ accepts
+eight 4-bit levels per 32-bit write, lowest nibble first, so a sample
+needs 78 writes instead of 617. The interface unpacks one level per cycle
+into the feature buffer over the next eight cycles. A GO that arrives
+during unpacking is deferred until the buffer is complete, and the done
+bit is masked while GO is pending, so software never reads a stale
+result. On the board each AXI4-Lite write takes about 10 cycles, so
+unpacking always finishes before the next word arrives; a sticky overrun
+bit in STATUS would flag any violation. The original one-level-per-write
+window is retained.
+
 \begin{table}[t]
 \caption{Software Memory Map (Word Addresses)}
 \label{tab:mmap}
@@ -266,13 +299,14 @@ auto-increments the target address. The whole design runs from the
 \textbf{Address} & \textbf{Function} \\
 \hline
 \texttt{0x00000}+$f$ & Level index $q_f$ ($f<617$) \\
+\texttt{0x00400}+$w$ & Packed levels $q_{8w}..q_{8w+7}$ ($w<78$) \\
 \texttt{0x01000}+$j$ & Staging lane $j$ of 512-bit word ($j<16$) \\
 \texttt{0x02000} & Load select (ID / level / class) \\
 \texttt{0x02001} & Load address \\
 \texttt{0x02002} & Commit staged word, increment address \\
 \texttt{0x3FFFD} & GO \\
 \texttt{0x3FFFE} & Cycle count of last run \\
-\texttt{0x3FFFF} & STATUS: done[0], busy[1], \\
+\texttt{0x3FFFF} & STATUS: done[0], busy[1], overrun[2], \\
                  & class[12:8], distance[29:16] \\
 \hline
 \end{tabular}
@@ -293,7 +327,10 @@ The driver first loads the three model memories (167{,}168 words through
 the staging register and commit, 21.4~ms, once). For each sample it then
 writes the 617 level indices, writes GO, polls STATUS until the done bit is
 set, and reads the class and distance from STATUS and the cycle count from
-its own register. Every result is compared with the golden dump. The
+its own register. With the packed window, it instead writes 78 words of
+eight 4-bit levels, writes GO immediately after the last word (the
+hardware defers it until unpacking finishes), and after done checks that
+the STATUS overrun bit is 0. Every result is compared with the golden dump. The
 driver polls the done bit rather than waiting for STATUS to become nonzero,
 because STATUS also holds the busy bit and the previous result.
 
@@ -430,7 +467,9 @@ confirmed that the registers respond and that the run takes exactly
 ran all 1{,}559 samples. Every predicted class and Hamming distance matched
 the C++ reference and every run took 10{,}384 cycles, giving the same
 87.17\% accuracy. The log reports \texttt{Matches C++: 1559 of 1559} and
-\texttt{BOARD TEST PASS}.
+\texttt{BOARD TEST PASS}. With the packed bitstream, the driver ran all
+samples through both the 617-write and the 78-write paths in one job; both
+matched on all 1{,}559 samples with no overruns.
 
 % ---------------------------------------------------------------------
 \section{Experimental Results}\label{sec:results}
@@ -446,8 +485,8 @@ the encode and search time measured with \texttt{std::chrono}. FPGA
 latencies are averages over the same samples measured with the lab
 \texttt{Timer} class: \emph{compute} covers GO through the done bit,
 including status polling, and \emph{end-to-end} additionally includes
-writing the sample's 617 level indices. Loading the model is a one-time
-cost and is reported separately.
+writing the sample's 617 level indices (or 78 packed words). Loading the
+model is a one-time cost and is reported separately.
 
 \subsection{Accuracy and Correctness}
 The accelerator matched the software reference's predicted class and
@@ -457,9 +496,9 @@ Hamming distance on all 1{,}559 test samples, giving an accuracy of
 \subsection{Performance}
 Table~\ref{tab:perf} compares per-sample latency. \emph{Compute} is the
 time from GO to DONE, and \emph{end-to-end} adds writing the 617 level
-indices. The measured compute time agrees with the simulated cycle
-count (10{,}384 cycles = 103.8~$\mu$s) to within polling overhead.
-Loading the model is a one-time cost of 21.4~ms.
+indices (or 78 packed words). The measured compute time agrees with the
+simulated cycle count (10{,}384 cycles = 103.8~$\mu$s) to within polling
+overhead. Loading the model is a one-time cost of 21.4~ms.
 
 \begin{table}[t]
 \caption{Per-Sample Inference Latency}
@@ -472,7 +511,7 @@ Loading the model is a one-time cost of 21.4~ms.
 ARM Cortex-A53 (C++)       & 15.4 ms        & $1\times$ \\
 FPGA, compute only          & 104.4 $\mu$s   & $147\times$ \\
 FPGA, end-to-end            & 166.6 $\mu$s   & $92\times$ \\
-\TODO{FPGA, packed levels}  & \TODO{}        & \TODO{} \\
+FPGA, end-to-end, packed    & 112.5 $\mu$s   & $137\times$ \\
 \hline
 \end{tabular}
 \end{table}
@@ -487,11 +526,18 @@ level indices: 617 AXI4-Lite writes at roughly 100~ns each. Inside the
 accelerator, encoding accounts for 95\% of cycles. These are the two
 targets for further speedup: reducing host I/O and widening the
 encode datapath.
-\TODO{(L/A) level-packing results: 78 writes instead of 617.}
+The packed level window (Section~\ref{sec:impl}) addresses the first:
+writing eight levels per word cuts the per-sample transfer from 617 writes
+to 78. Measured on the board, the level transfer drops from 62.2~$\mu$s
+to 8.2~$\mu$s and end-to-end latency falls to 112.5~$\mu$s, a
+$137\times$ speedup over the baseline, while all 1{,}559 results remain
+bit-exact with the overrun bit never set (Table~\ref{tab:perf}). Level
+transfer is now only 7\% of each sample, so compute dominates. The
+second, widening the datapath, is analyzed in Section~\ref{sec:scale}.
 
 \subsection{Resource Utilization}
 Table~\ref{tab:util} shows post-route utilization. The full design uses
-5.1\% of LUTs and 3.6\% of flip-flops, and no DSP blocks, since binary
+5.2\% of LUTs and 3.6\% of flip-flops, and no DSP blocks, since binary
 HDC needs no multipliers. UltraRAM is the most heavily used resource at
 37.5\%. Within the accelerator the bundler dominates, with 3{,}584 LUTs
 and all 5{,}120 of its counter flip-flops, about 70\% of the
@@ -509,16 +555,16 @@ Bundler                      & 3{,}584 & 5{,}120 & --  & -- & 0 \\
 Hamming unit + class memory$^{\mathrm{a}}$ & 819 & 109 & 7.5 & -- & 0 \\
 Level memory                 & --      & --      & 7.5 & -- & 0 \\
 Identity memory              & --      & --      & --  & 24 & 0 \\
-Controller                   & 333     & 86      & --  & -- & 0 \\
-Distance + argmin            & 282     & 392     & --  & -- & 0 \\
+Controller                   & 347     & 86      & --  & -- & 0 \\
+Distance + argmin            & 263     & 392     & --  & -- & 0 \\
 Feature buffer               & 94      & 4       & --  & -- & 0 \\
-Memory-map interface + hold reg. & 107 & 1{,}602 & -- & -- & 0 \\
+Memory-map interface + hold reg. & 180 & 1{,}650 & -- & -- & 0 \\
 AXI slave bridge             & 14      & 113     & --  & -- & 0 \\
 \hline
-\textbf{Accelerator total}   & \textbf{5{,}238} & \textbf{7{,}426} & \textbf{15} & \textbf{24} & \textbf{0} \\
-AXI SmartConnect             & 755     & 871     & --  & -- & 0 \\
-\textbf{Full design}         & \textbf{6{,}004} & \textbf{8{,}330} & \textbf{15} & \textbf{24} & \textbf{0} \\
-Utilization (\%)             & 5.13    & 3.56    & 10.42 & 37.50 & 0.00 \\
+\textbf{Accelerator total}   & \textbf{5{,}309} & \textbf{7{,}474} & \textbf{15} & \textbf{24} & \textbf{0} \\
+AXI SmartConnect             & 754     & 871     & --  & -- & 0 \\
+\textbf{Full design}         & \textbf{6{,}074} & \textbf{8{,}378} & \textbf{15} & \textbf{24} & \textbf{0} \\
+Utilization (\%)             & 5.19    & 3.58    & 10.42 & 37.50 & 0.00 \\
 \hline
 \multicolumn{6}{l}{$^{\mathrm{a}}$Vivado merged most of the popcount logic into the class-memory hierarchy.}
 \end{tabular}
@@ -535,21 +581,43 @@ fixes the PL clock at 100~MHz.
 \subsection{Power and Energy}
 Vivado's post-route power analysis estimates 2.82~W total on-chip
 power, of which the processing system accounts for 2.42~W, the
-accelerator for 0.096~W, and programmable-logic static power for 0.30~W.
+accelerator for 0.101~W, and programmable-logic static power for 0.30~W.
 From these estimates the accelerator consumes about
-$0.096\,\text{W}\times103.8\,\mu\text{s}\approx10\,\mu$J per inference
+$0.101\,\text{W}\times103.8\,\mu\text{s}\approx10\,\mu$J per inference
 (about 42~$\mu$J including PL static and interconnect power).
 Board-level power could not be measured, because jobs run on remote
 cluster boards with no access to power instrumentation, so all power and
 energy figures here are Vivado estimates.
-\TODO{(L/A) optional: ARM energy estimate for comparison, clearly labeled
-as an estimate.}
+For a rough comparison, if the 2.42~W estimated for the processing system
+is attributed to the 15.4~ms software inference, the ARM uses about
+37~mJ per sample, more than three orders of magnitude above the
+accelerator's estimate. Both figures are model estimates, not
+measurements.
 
-\subsection{Scalability}
-\TODO{(L) W=1024 (measured or projected): about 5,240 cycles, about 30
-URAM, roughly double the bundler flip-flops. URAM dual porting allows two
-features per cycle. Limits: URAM capacity, bundler size, and host I/O.
-Combined packing + W=1024 projection of about 250x.}
+\subsection{Scalability}\label{sec:scale}
+Since encoding is 95\% of the cycles, the most direct way to reduce compute
+time is to process more bits per cycle. Doubling the chunk width to
+$W=1024$ halves the number of chunks to eight, and the cycle count becomes
+$8\times647+32=5{,}208$, about 52~$\mu$s, a $2\times$ reduction in
+compute time. The cost grows with $W$. The bundler doubles to 1{,}024
+counters (10{,}240 flip-flops), the popcount tree doubles in size, and the
+identity memory becomes $4{,}936\times1{,}024$ bits, which maps to about
+30 UltraRAMs (47\% of the device), up from 24. The level and class
+memories grow to roughly 30 block RAMs. All of these fit comfortably on the
+XCK26, and the 4.1~ns of timing slack leaves room for the wider popcount
+tree. An alternative with the same effect is to keep $W=512$ and encode two
+features per cycle using the second port of the UltraRAM and block RAM
+memories; this requires each bundler counter to add two votes per cycle
+instead of one.
+
+These projections were not built for this report. Combining packed
+transfers (about 8~$\mu$s of level writes) with $W=1024$ (about 52~$\mu$s
+of compute) would bring end-to-end latency to roughly 61~$\mu$s, an
+estimated $250\times$ speedup over the baseline. Beyond that, the fixed
+per-sample costs of host I/O and status polling, the size of the bundler,
+and routing the wider datapath at 100~MHz become the limits, and DMA
+transfers or processing several samples concurrently would be needed for
+further gains.
 
 % ---------------------------------------------------------------------
 \section{Challenges}\label{sec:challenges}
@@ -599,9 +667,14 @@ We implemented binary HDC inference for spoken letter recognition on a
 Kria KV260. The accelerator reproduces the software reference exactly
 on all 1{,}559 ISOLET test samples and achieves $147\times$ compute and
 $92\times$ end-to-end speedups over the embedded ARM while using a small
-fraction of the device. Future work includes DMA transfer of level data,
-processing multiple samples concurrently, and a higher clock frequency.
-\TODO{(L) update with packing / W=1024 / energy results.}
+fraction of the device. Packing the per-sample level data reduced
+per-sample writes from 617 to 78 and end-to-end latency to
+112.5~$\mu$s ($137\times$). Vivado estimates the
+accelerator at about 0.1~W, or roughly 10~$\mu$J per inference. Future work
+includes a wider datapath, which we project at about $2\times$ faster
+compute, DMA transfer of level data, processing multiple samples
+concurrently, and a higher clock frequency, since the design has timing
+slack for about 169~MHz.
 
 % ---------------------------------------------------------------------
 \section*{Acknowledgment}
