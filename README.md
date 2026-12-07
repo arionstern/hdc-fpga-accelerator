@@ -11,6 +11,11 @@ on the ISOLET spoken-letter dataset, running on the AMD Kria KV260.
 - **Languages and tools:** SystemVerilog, Questa and Xcelium (verification),
   Vivado 2025.2.1 (synthesis, implementation, bitstream)
 
+## Report and slides
+
+- **Final report:** [docs/report/HDC_FPGA_Report.pdf](docs/report/HDC_FPGA_Report.pdf) (IEEE format, LaTeX source in `docs/report/`)
+- **Presentation slides:** [docs/slides/HDC_FPGA_Slides.pdf](docs/slides/HDC_FPGA_Slides.pdf)
+
 ## Layout
 
 | Folder         | Contents                                                     |
@@ -25,7 +30,9 @@ on the ISOLET spoken-letter dataset, running on the AMD Kria KV260.
 | `ip_repo/hdc_1_0/` | Vivado IP: Lab 4 AXI4-Lite bridge and VHDL wrapper around `rtl/user_app.sv` (sources referenced from `rtl/`) |
 | `sw/fpga/`     | FPGA driver (`main.cpp`), lab `Board`/`Timer` classes, bitstream `hdc.bin` |
 | `docs/reports/`| Vivado post-route timing, utilization, and power reports     |
-| `docs/`        | Design doc, interface spec, verification plan, report source (`docs/report/`) |
+| `docs/`        | Design doc, interface spec, verification plan                |
+| `docs/report/` | Final report: PDF, LaTeX source, figures                     |
+| `docs/slides/` | Presentation slides (PDF)                                    |
 
 `sw/hdc` is kept as an upstream submodule and never edited directly. Everything
 we change lives in `sw/patches/`, so it's clear what is ours and what is theirs.
@@ -170,6 +177,7 @@ the accelerator.
 - [x] Architecture proposal (milestone 3)
 - [x] Accelerator + Arm integration (milestone 4)
 - [x] Report (milestone 5)
+- [x] Presentation slides
 
 ## Credits
 

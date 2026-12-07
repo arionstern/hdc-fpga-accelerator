@@ -41,9 +41,9 @@ through a pipelined encoder, a 512-lane majority bundler, a three-stage popcount
 argmin search, storing item memories in UltraRAM and block RAM. Software on the ARM Cortex-A53
 communicates with the accelerator through an AXI4-Lite memory map. The hardware matches the C++
 reference bit-exactly on all 1{,}559 test samples (87.17\% accuracy) and completes each inference in
-10{,}384 cycles (104.4~$\mu$s at 100~MHz), a $147\times$ compute speedup and $92\times$
-end-to-end speedup over the ARM software baseline ($137\times$ end-to-end with packed level
-transfers). The accelerator uses 5.2\% of LUTs, 37.5\% of
+10{,}384 cycles (104.4~$\mu$s at 100~MHz), a $147\times$ compute speedup
+over the ARM software baseline, and $137\times$ end to end with packed
+level transfers ($92\times$ with one level per write). The accelerator uses 5.2\% of LUTs, 37.5\% of
 UltraRAM, and no DSP blocks, and meets timing with 4.1~ns of slack. We further analyze the
 performance bottlenecks, power and energy efficiency, and scalability of the design.
 \end{abstract}
@@ -51,8 +51,6 @@ performance bottlenecks, power and energy efficiency, and scalability of the des
 \begin{IEEEkeywords}
 hyperdimensional computing, FPGA, hardware acceleration, speech recognition
 \end{IEEEkeywords}
-
-\newcommand{\TODO}[1]{\textcolor{red}{[TODO: #1]}}
 
 % ---------------------------------------------------------------------
 \section{Introduction}
@@ -231,7 +229,7 @@ $\mathit{LVL}_{q_f}[c]$ while reading $\mathit{ID}_f[c]$, so one feature
 enters the bundler per cycle after a two-cycle fill. Once the last
 feature has drained into the counters, the 512 MSBs are copied into a
 hold register, which presents a stable sample chunk to the Hamming unit
-for the 26 class comparisons that follow.
+for the 26 class comparisons that follow. Fig.~\ref{fig:pipe} shows both pipelines.
 
 \subsection{Hamming Distance and Argmin}
 The Hamming unit XORs a sample chunk with a class chunk and counts the
@@ -348,7 +346,7 @@ Cadence Xcelium, and a UVM testbench runs in Xcelium; functional and code covera
 analyzed in Cadence IMC.
 
 \subsection{Unit-Level Testbenches}
-Table~\ref{tab:tb} summarizes the unit testbenches.
+Table~\ref{tab:tb} summarizes all testbenches.
 \emph{tb\_hamming\_unit} checks the chunk distance against
 $\operatorname{popcount}(S \oplus C)$ for identical chunks (distance 0),
 fully different chunks (512, the widest value), a single differing bit at
@@ -381,6 +379,7 @@ tb\_hamming\_unit   & popcount definition  & 1{,}569 \\
 tb\_distance\_argmin & running totals       & 2{,}025 samples \\
 tb\_bundler          & threshold + C++ query & 83 chunks \\
 tb\_hdc\_top         & C++ golden dump      & 1{,}559 samples \\
+tb\_user\_app        & C++ golden dump      & 1{,}559 samples \\
 tb\_uvm\_hamming (UVM) & popcount model     & 2{,}964 results \\
 \hline
 \end{tabular}
@@ -404,6 +403,20 @@ the encoder used, and whether a sample started from the idle or the done
 state; cover properties confirm reloading and back-to-back starts.
 The full 1{,}559-sample run takes 3 minutes 50 seconds in Xcelium, compared
 with about 35 minutes in Questa.
+
+\emph{tb\_user\_app} repeats the system test one level up, through the
+software memory map exactly as the driver uses it: it loads the model
+through the staging lanes and commit register, then for each sample writes
+the levels, writes GO, polls STATUS, and reads the cycle count. Samples
+alternate between the packed window (78 writes spaced at the minimum eight
+cycles, with GO written on the cycle after the last word so the hardware
+must defer it) and the original 617-write window. Besides the class,
+distance, and cycle count, it checks that the overrun bit stays 0, that the
+first STATUS read after GO never shows the previous sample's done bit, and,
+by assertion, that nothing is written into the accelerator while it is
+busy. All 1{,}559 samples matched (780 packed, 779 unpacked), and a final
+directed test confirmed that two packed writes two cycles apart set the
+sticky overrun bit.
 
 \textbf{Coverage.} Table~\ref{tab:cov} summarizes the Xcelium results.
 All six assertions passed and all three cover properties were hit.
@@ -528,7 +541,8 @@ latencies are averages over the same samples measured with the lab
 \texttt{Timer} class: \emph{compute} covers GO through the done bit,
 including status polling, and \emph{end-to-end} additionally includes
 writing the sample's 617 level indices (or 78 packed words). Loading the
-model is a one-time cost and is reported separately.
+model is a one-time cost and is reported separately. A second board run of both paths in one job reproduced the unpacked
+figures to within 0.1~$\mu$s.
 
 \subsection{Accuracy and Correctness}
 The accelerator matched the software reference's predicted class and
@@ -653,7 +667,7 @@ memories; this requires each bundler counter to add two votes per cycle
 instead of one.
 
 These projections were not built for this report. Combining packed
-transfers (about 8~$\mu$s of level writes) with $W=1024$ (about 52~$\mu$s
+transfers (8.2~$\mu$s of level writes, measured) with $W=1024$ (about 52~$\mu$s
 of compute) would bring end-to-end latency to roughly 61~$\mu$s, an
 estimated $250\times$ speedup over the baseline. Beyond that, the fixed
 per-sample costs of host I/O and status polling, the size of the bundler,
