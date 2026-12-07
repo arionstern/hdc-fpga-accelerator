@@ -1,6 +1,5 @@
 // tb_distance_argmin.sv: unit testbench for rtl/distance_argmin.sv (testbench 2)
 //
-// Skeleton only. Fill in the sections marked TODO.
 //
 // Structure:
 //   1. clock and reset    2. DUT    3. expected answer (running totals)

@@ -26,7 +26,7 @@ on the ISOLET spoken-letter dataset, running on the AMD Kria KV260.
 | `sw/patches/`  | Our changes to hdc (Arm port, timing, golden-model dump)     |
 | `sw/launcher/` | Launcher that runs voicehd + dataset on a cluster board      |
 | `sw/results/`  | Baseline logs, model files, and golden dumps from the board  |
-| `scripts/`     | Job packing, output splitting, and later regression/synthesis scripts |
+| `scripts/`     | ISOLET fetch, job packing, output splitting, Vivado block-design scripts |
 | `ip_repo/hdc_1_0/` | Vivado IP: Lab 4 AXI4-Lite bridge and VHDL wrapper around `rtl/user_app.sv` (sources referenced from `rtl/`) |
 | `sw/fpga/`     | FPGA driver (`main.cpp`), lab `Board`/`Timer` classes, bitstream `hdc.bin` |
 | `docs/reports/`| Vivado post-route timing, utilization, and power reports     |

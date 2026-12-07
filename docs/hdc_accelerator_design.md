@@ -1,6 +1,8 @@
 # HDC Inference Accelerator on the Kria KV260: Architecture and Interface (v1)
 
-Lathan Price and Arion Stern · Updated December 5, 2026
+> This is the architecture proposal (milestone 3). Final measured results are in the README and docs/report/HDC_FPGA_Report.pdf.
+
+Lathan Price and Arion Stern · Updated December 6, 2026
 
 ## Goal
 
@@ -76,7 +78,7 @@ We ran the C++ VoiceHD implementation (Zeldax64/hdc, patched to build for ARM) o
 |-----------------------------------|------------------------------------|-------------------------------------|---------------------------------------------------|
 | C++ baseline, no retraining       | 87.17%                             | 15.4 ms                             | the configuration the hardware implements         |
 | C++ baseline, 3 retraining passes | 88.45%                             | 15.4 ms                             | only the class vectors change; no hardware impact |
-| Accelerator v1 (simulated)        | 87.17% (matches all 1,559 samples) | 0.104 ms (10,384 cycles at 100 MHz) | about 148x compute speedup                        |
+| Accelerator v1 (simulated)        | 87.17% (matches all 1,559 samples) | 0.104 ms (10,384 cycles at 100 MHz) | about 147x compute speedup                        |
 
 The same run saved the model files (`im.txt`, `cim.txt`, `am.txt`) and a golden dump of every test sample's level indices, encoded query, prediction and Hamming distance, which the verification below uses. Retraining improves accuracy at no hardware cost; the gain is smaller than the roughly 90% reported elsewhere because the library's retraining loop does not apply its final round of corrections.
 
